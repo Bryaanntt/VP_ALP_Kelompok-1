@@ -1,7 +1,6 @@
 /// Daftar seluruh path API PanganLestari (25 endpoint) dalam satu tempat (SSOT).
 ///
-/// Nomor (#1 sampai #25) mengikuti dokumen API Specification Doc v1.0
-/// agar mudah dicocokkan saat pengembangan maupun saat demo ke dosen.
+/// Setiap endpoint diberi nomor (#1 sampai #25) supaya mudah ditelusuri antar layer.
 class ApiEndpoints {
   ApiEndpoints._();
 

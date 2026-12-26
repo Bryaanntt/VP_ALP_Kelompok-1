@@ -4,7 +4,7 @@
 /// - #16 POST /orders/{id}/rating (saat pembeli selesai mengirim ulasan baru)
 /// - #17 GET /stores/{id}/ratings (daftar ulasan publik pada halaman lapak)
 ///
-/// Catatan null-safety sesuai API Spec hal. 44:
+/// Catatan field nullable:
 /// - [comment] opsional sehingga bisa null.
 /// - [storeAverageRating] & [storeRatingCount] hanya dikirim pada response #16 (null di #17).
 class RatingModel {

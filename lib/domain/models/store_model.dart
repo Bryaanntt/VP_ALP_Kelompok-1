@@ -1,7 +1,7 @@
 /// Model profil lapak milik Mitra Penjual.
 ///
 /// Dipakai oleh banyak endpoint (#1, #4, #7, #8, #13, #17, #22, #23, #24).
-/// Catatan null-safety sesuai API Spec hal. 43:
+/// Catatan field nullable:
 /// - [mapsUrl] bertipe nullable (`String?`) karena opsional saat daftar/edit lapak.
 /// - Khusus endpoint #17 (`GET /stores/{id}/ratings`), server hanya mengirim 3 field
 ///   (`id`, `store_name`, `address`), sehingga field lain diberi nilai bawaan aman agar tidak error.

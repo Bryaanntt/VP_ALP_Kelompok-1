@@ -21,6 +21,6 @@ class AppConfig {
   /// Batas waktu tunggu maksimal setiap request HTTP sebelum dianggap timeout.
   static const Duration requestTimeout = Duration(seconds: 20);
 
-  /// Batas ukuran maksimal file foto yang diunggah (2 MB sesuai spesifikasi API).
+  /// Batas ukuran maksimal file foto yang boleh diunggah (2 MB).
   static const int maxPhotoSizeBytes = 2 * 1024 * 1024;
 }

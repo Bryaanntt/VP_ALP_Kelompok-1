@@ -3,8 +3,7 @@ import 'product_model.dart';
 
 /// Model satu barang di dalam Keranjang Belanja Lokal Flutter (Client-Side Cart).
 ///
-/// Sesuai API Spec (Glossary hal. 42), server tidak menyimpan tabel `carts`.
-/// Keranjang dikelola di sisi Flutter (di `CartViewModel`) untuk 1 lapak sekaligus,
+/// Keranjang dikelola di sisi Flutter (tanpa tabel `carts` di server) untuk 1 lapak sekaligus,
 /// lalu saat checkout diubah menjadi JSON `{"product_id": ..., "quantity": ...}`
 /// untuk dikirim ke endpoint #11 (`POST /orders`).
 class CartItemModel {

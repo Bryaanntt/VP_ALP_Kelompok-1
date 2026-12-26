@@ -1,7 +1,7 @@
 /// Model laporan kendala transaksi yang dikirim Pembeli dari Riwayat Pesanan.
 ///
 /// Berasal dari response endpoint #18 (`POST /orders/{id}/report`).
-/// Catatan null-safety sesuai API Spec hal. 44:
+/// Catatan field nullable:
 /// - [description] boleh null kecuali jika `reason == 'lainnya'` (wajib diisi).
 /// - [photoUrl] boleh null jika pembeli tidak mengunggah foto bukti.
 class ReportModel {

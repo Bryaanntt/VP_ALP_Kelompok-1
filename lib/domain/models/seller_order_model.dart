@@ -63,8 +63,7 @@ class SellerOrderModel {
   /// Status pesanan: `'ready_pickup'`, `'completed'`, `'cancelled'`, atau `'expired'`.
   final String status;
 
-  /// Aturan UI dari API Spec (#20 hal. 33):
-  /// Jika [isExtended] == true, UI Penjual WAJIB menampilkan badge `'Di jalan (+45 mnt)'`.
+  /// Jika [isExtended] == true, tampilan Penjual menampilkan badge `'Di jalan (+45 mnt)'`.
   final bool isExtended;
 
   /// Batas waktu pengambilan pesanan sebelum hangus.

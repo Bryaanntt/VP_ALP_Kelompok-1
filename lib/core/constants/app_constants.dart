@@ -35,7 +35,7 @@ class AppConstants {
     '1 kg',
   ];
 
-  /// Konversi otomatis satuan baku ke kilogram (sesuai spesifikasi API).
+  /// Konversi otomatis satuan berat baku ke kilogram.
   static const Map<String, double> unitWeightInKg = {
     '250 gr': 0.25,
     '500 gr': 0.5,

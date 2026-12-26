@@ -5,7 +5,7 @@ import 'store_model.dart';
 /// Model akun pengguna yang sedang login (Pembeli atau Mitra Penjual).
 ///
 /// Aturan bisnis API: 1 akun = 1 role permanen (`buyer` atau `seller`), tidak bisa switch role.
-/// Catatan null-safety sesuai API Spec hal. 43:
+/// Catatan field nullable:
 /// - [store] bernilai null jika akun ini Pembeli (`role == 'buyer'`).
 /// - [impact] bernilai null jika akun ini Penjual (`role == 'seller'`).
 class UserModel {

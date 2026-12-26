@@ -6,7 +6,7 @@ import 'store_model.dart';
 ///
 /// Dipakai oleh sisi Pembeli (#7 katalog, #8 detail produk) dan sisi Penjual
 /// (#9 tambah produk, #10 ubah produk, #22 daftar stok di dasbor).
-/// Catatan null-safety sesuai API Spec hal. 43:
+/// Catatan field nullable:
 /// - [photoUrl] bisa null (misal data awal/seeder tanpa foto).
 /// - [description] opsional sehingga bisa null.
 /// - [store] bernilai null pada endpoint penjual (#9, #10, #22) karena penjual sudah tahu lapaknya sendiri.
