@@ -13,7 +13,7 @@ class ApiEndpoints {
   /// #2 [POST] Login dengan nomor WA dan kata sandi (publik).
   static const String login = '/auth/login';
 
-  /// #3 [POST] Logout dan mencabut Bearer Token Sanctum.
+  /// #3 [POST] Logout dan mencabut Bearer Token sesi aktif.
   static const String logout = '/auth/logout';
 
   /// #4 [GET] Mengambil profil user aktif, data lapak (seller), atau dampak (buyer).

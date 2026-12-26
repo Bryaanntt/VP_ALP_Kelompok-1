@@ -1,6 +1,6 @@
 /// Class error standar untuk seluruh kegagalan komunikasi dengan API PanganLestari.
 ///
-/// Format JSON error dari backend Laravel:
+/// Format JSON error dari server API:
 /// ```json
 /// {
 ///   "status": "error",
@@ -22,7 +22,7 @@ class ApiException implements Exception {
   /// Pesan error utama yang siap ditampilkan ke pengguna di UI (SnackBar / Alert).
   final String message;
 
-  /// Peta error per kolom input (khusus HTTP 422 VALIDATION_ERROR dari Laravel).
+  /// Peta error per kolom input (khusus HTTP 422 VALIDATION_ERROR dari server).
   final Map<String, List<String>> fieldErrors;
 
   const ApiException({
@@ -32,7 +32,7 @@ class ApiException implements Exception {
     this.fieldErrors = const {},
   });
 
-  /// Mengubah JSON error dari server Laravel menjadi objek [ApiException].
+  /// Mengubah JSON error dari server menjadi objek [ApiException].
   factory ApiException.fromJson(
     Map<String, dynamic> json, {
     int? statusCode,
