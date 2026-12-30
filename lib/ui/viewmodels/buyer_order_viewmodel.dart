@@ -11,25 +11,22 @@ import '../../domain/models/report_model.dart';
 import '../../domain/models/store_model.dart';
 import 'auth_viewmodel.dart';
 
-/// ViewModel pesanan, rating, laporan kendala, dan ulasan lapak di sisi Pembeli.
-///
-/// Setiap kali data dampak penyelamatan pangan ([impact]) diperbarui dari server,
-/// class ini juga memberi sinyal ke [AuthViewModel] agar tampilan Profil ikut sinkron (SSOT).
+// ViewModel pesanan aktif/riwayat, tiket ambil, rating, laporan, dan ulasan lapak Pembeli.
 class BuyerOrderViewModel extends ChangeNotifier {
   final BuyerOrderRepository buyerOrderRepository;
   final AuthViewModel authViewModel;
 
-  // State daftar pesanan pembeli (Tab Aktif / Riwayat).
+  // State daftar pesanan & filter tab aktif/riwayat
   List<OrderModel> _orders = const [];
   BuyerImpactModel? _impact;
   PaginationMeta? _ordersMeta;
   String _selectedStatus = 'active';
   String _selectedFilter = 'all';
 
-  // State halaman detail tiket pesanan (PL-XXXX).
+  // State halaman detail tiket pesanan
   OrderModel? _selectedOrder;
 
-  // State halaman ulasan publik suatu lapak.
+  // State halaman ulasan publik suatu lapak
   StoreModel? _reviewedStore;
   RatingSummaryModel? _ratingSummary;
   List<RatingModel> _storeRatings = const [];
@@ -73,7 +70,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
   bool get hasMoreOrders => _ordersMeta?.hasNextPage ?? false;
   bool get hasMoreRatings => _ratingsMeta?.hasNextPage ?? false;
 
-  /// Memuat daftar pesanan Pembeli sesuai tab status (`active` / `history` / `all`) dan filter.
+  // Ambil daftar pesanan sesuai tab aktif/riwayat & sync impact ke profil
   Future<void> loadOrders({bool resetPage = true}) async {
     if (resetPage) {
       _isLoadingOrders = true;
@@ -101,7 +98,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
       _impact = result.impact;
       _ordersMeta = result.meta;
 
-      // Beri tahu AuthViewModel bahwa data impact di AuthRepository sudah diperbarui.
+      // Beri tahu AuthViewModel supaya angka hemat di halaman Profil ikut berubah
       authViewModel.syncFromRepository();
     } on ApiException catch (error) {
       _errorMessage = error.message;
@@ -114,10 +111,8 @@ class BuyerOrderViewModel extends ChangeNotifier {
     }
   }
 
-  /// Memuat halaman berikutnya pada daftar pesanan Pembeli.
   Future<void> loadMoreOrders() => loadOrders(resetPage: false);
 
-  /// Berpindah tab status (`active`, `history`, atau `all`).
   Future<void> setStatusTab(String status) {
     _selectedStatus = status;
     if (status == 'active') {
@@ -126,14 +121,12 @@ class BuyerOrderViewModel extends ChangeNotifier {
     return loadOrders(resetPage: true);
   }
 
-  /// Mengubah chip filter riwayat (`all`, `completed`, `cancelled`, `expired`).
   Future<void> setHistoryFilter(String filter) {
     _selectedFilter = filter;
     return loadOrders(resetPage: true);
   }
 
-  /// Memuat detail lengkap tiket pesanan (kode PL-XXXX, daftar item, WA & Maps lapak).
-  /// Juga mengembalikan [OrderModel] agar mudah diteruskan ke `CartViewModel.reorderFromOrder`.
+  // Ambil detail 1 pesanan (juga dipakai sebelum tombol "Pesan Lagi")
   Future<OrderModel?> loadOrderDetail(int orderId) async {
     _isLoadingDetail = true;
     _errorMessage = null;
@@ -154,7 +147,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     }
   }
 
-  /// Memperpanjang batas waktu pengambilan pesanan +45 menit (maks. 1x saat sisa <= 15 menit).
+  // Perpanjang batas waktu ambil +45 menit
   Future<bool> extendOrder(int orderId) async {
     _isSubmitting = true;
     _errorMessage = null;
@@ -163,7 +156,6 @@ class BuyerOrderViewModel extends ChangeNotifier {
     try {
       final result = await buyerOrderRepository.extendOrder(orderId);
 
-      // Langsung perbarui state lokal agar timer di layar berubah tanpa perlu fetch ulang.
       _updateLocalOrder(
         orderId,
         (order) => order.copyWith(
@@ -185,7 +177,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     }
   }
 
-  /// Membatalkan pesanan aktif (stok produk otomatis dikembalikan di server).
+  // Batalkan pesanan aktif
   Future<bool> cancelOrder(int orderId) async {
     _isSubmitting = true;
     _errorMessage = null;
@@ -203,7 +195,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
         ),
       );
 
-      // Jika sedang membuka tab Aktif, keluarkan pesanan yang baru dibatalkan dari daftar aktif.
+      // Kalau lagi buka tab Aktif, keluarkan pesanan yang baru dibatalkan dari list
       if (_selectedStatus == 'active') {
         _orders = _orders.where((order) => order.id != orderId).toList();
       }
@@ -220,7 +212,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     }
   }
 
-  /// Mengirim rating (1-5), tag penilaian, dan komentar opsional untuk pesanan selesai.
+  // Kirim rating untuk pesanan yang sudah selesai
   Future<RatingModel?> submitRating({
     required int orderId,
     required int rating,
@@ -259,7 +251,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     }
   }
 
-  /// Mengirim laporan kendala transaksi dari halaman Riwayat Pesanan.
+  // Kirim laporan kendala dari riwayat pesanan
   Future<ReportModel?> submitReport({
     required int orderId,
     required String reason,
@@ -295,7 +287,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     }
   }
 
-  /// Memuat daftar ulasan publik & statistik bintang milik suatu lapak.
+  // Ambil daftar ulasan publik & statistik bintang milik 1 lapak
   Future<void> loadStoreRatings({
     required int storeId,
     String? ratingFilter,
@@ -343,19 +335,17 @@ class BuyerOrderViewModel extends ChangeNotifier {
     }
   }
 
-  /// Memuat halaman berikutnya untuk daftar ulasan lapak.
   Future<void> loadMoreStoreRatings(int storeId) {
     return loadStoreRatings(storeId: storeId, resetPage: false);
   }
 
-  /// Menghapus pesan error agar tidak muncul berulang di UI.
   void clearError() {
     if (_errorMessage == null) return;
     _errorMessage = null;
     notifyListeners();
   }
 
-  /// Helper internal untuk memperbarui 1 pesanan di `_selectedOrder` sekaligus di list `_orders`.
+  // Update 1 pesanan di detail sekaligus di daftar lokal biar UI langsung berubah
   void _updateLocalOrder(
     int orderId,
     OrderModel Function(OrderModel current) updater,

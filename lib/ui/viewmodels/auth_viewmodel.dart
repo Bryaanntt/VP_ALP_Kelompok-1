@@ -4,11 +4,8 @@ import '../../core/errors/api_exception.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../domain/models/user_model.dart';
 
-/// ViewModel autentikasi dan sesi akun aktif (Single Source of Truth sesi di layer UI).
-///
-/// Data [currentUser] selalu dibaca langsung dari [AuthRepository] agar tidak ada dua
-/// salinan user yang berbeda di memori. View cukup memanggil fungsi di class ini dan
-/// mendengarkan perubahan lewat `Provider` / `Consumer`.
+// ViewModel sesi login & profil user aktif.
+// currentUser dibaca langsung dari AuthRepository biar tetap 1 sumber data (SSOT).
 class AuthViewModel extends ChangeNotifier {
   final AuthRepository authRepository;
 
@@ -18,39 +15,28 @@ class AuthViewModel extends ChangeNotifier {
   Map<String, List<String>> _fieldErrors = const {};
 
   AuthViewModel({required this.authRepository}) {
-    // Jika token kedaluwarsa (HTTP 401) di fitur mana pun, layar otomatis kembali ke status belum login.
+    // Kalau token ditolak (401) di fitur mana pun, UI otomatis balik ke halaman login
     authRepository.onSessionExpired = _handleSessionExpired;
   }
 
-  /// Data pengguna yang sedang login (null jika belum masuk).
   UserModel? get currentUser => authRepository.currentUser;
-
-  /// True jika pengguna sudah login.
   bool get isLoggedIn => currentUser != null;
-
-  /// True jika akun yang sedang login adalah Pembeli.
   bool get isBuyer => currentUser?.isBuyer ?? false;
-
-  /// True jika akun yang sedang login adalah Mitra Penjual.
   bool get isSeller => currentUser?.isSeller ?? false;
+  bool get isAdmin => currentUser?.isAdmin ?? false;
 
-  /// True saat aplikasi baru dibuka dan sedang mengecek token tersimpan di HP.
   bool get isInitializing => _isInitializing;
-
-  /// True saat proses login, register, update profil, atau logout sedang berjalan.
   bool get isLoading => _isLoading;
-
-  /// Pesan error terakhir untuk ditampilkan di UI (null jika tidak ada error).
   String? get errorMessage => _errorMessage;
 
-  /// Mengambil pesan error validasi pertama untuk field form tertentu (misal `'phone'`, `'password'`).
+  // Ambil error validasi per kolom form (contoh: getFieldError('phone'))
   String? getFieldError(String fieldName) {
     final messages = _fieldErrors[fieldName];
     if (messages == null || messages.isEmpty) return null;
     return messages.first;
   }
 
-  /// Mengecek apakah sesi login sebelumnya masih aktif saat aplikasi pertama kali dibuka.
+  // Dipanggil sekali saat aplikasi baru dibuka (splash) untuk cek sesi sebelumnya
   Future<void> checkSession() async {
     _isInitializing = true;
     _clearErrorState();
@@ -68,7 +54,7 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
-  /// Login dengan nomor WhatsApp dan kata sandi. Mengembalikan true jika berhasil.
+  // Login pakai nomor WA & kata sandi
   Future<bool> login({
     required String phone,
     required String password,
@@ -92,7 +78,7 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
-  /// Daftar akun baru sebagai Pembeli atau Mitra Penjual. Mengembalikan true jika berhasil.
+  // Daftar akun baru (pembeli atau penjual)
   Future<bool> register({
     required String name,
     required String phone,
@@ -133,7 +119,7 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
-  /// Memuat ulang profil terbaru dari server (cocok untuk pull-to-refresh di halaman Profil).
+  // Muat ulang profil terbaru dari server (untuk pull-to-refresh di halaman Profil)
   Future<bool> refreshProfile() async {
     _isLoading = true;
     _clearErrorState();
@@ -154,7 +140,7 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
-  /// Memperbarui nama dan/atau nomor WhatsApp akun yang sedang login.
+  // Ubah nama atau nomor WA profil aktif
   Future<bool> updateProfile({
     String? name,
     String? phone,
@@ -178,7 +164,7 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
-  /// Keluar dari akun dan membersihkan sesi lokal.
+  // Keluar dari akun dan bersihkan token
   Future<void> logout() async {
     _isLoading = true;
     _clearErrorState();
@@ -187,20 +173,18 @@ class AuthViewModel extends ChangeNotifier {
     try {
       await authRepository.logout();
     } catch (_) {
-      // Sesi lokal tetap dibersihkan oleh AuthRepository meskipun server tidak terjangkau.
+      // Sesi lokal tetap dibersihkan walaupun server sedang tidak bisa dihubungi
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  /// Memberi tahu seluruh UI yang mendengarkan [AuthViewModel] bahwa cache user di
-  /// [AuthRepository] baru saja diperbarui (misal data lapak atau dampak hemat pangan).
+  // Dipanggil ViewModel lain saat data lapak / impact di AuthRepository berubah supaya UI ikut update
   void syncFromRepository() {
     notifyListeners();
   }
 
-  /// Menghapus pesan error saat pengguna mulai mengetik ulang di form.
   void clearError() {
     if (_errorMessage == null && _fieldErrors.isEmpty) return;
     _clearErrorState();

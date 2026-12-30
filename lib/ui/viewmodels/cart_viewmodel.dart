@@ -6,13 +6,7 @@ import '../../domain/models/cart_item_model.dart';
 import '../../domain/models/order_model.dart';
 import '../../domain/models/product_model.dart';
 
-/// ViewModel Keranjang Belanja Lokal di sisi Pembeli (Single Source of Truth keranjang).
-///
-/// Aturan utama yang dijaga class ini:
-/// 1. Satu keranjang hanya boleh berisi produk dari 1 lapak yang sama.
-/// 2. Jumlah item tidak boleh melebihi stok produk yang tersedia.
-/// 3. Mendukung fitur "Pesan Lagi" dengan mengisi ulang keranjang dari riwayat [OrderModel].
-/// 4. Setelah checkout berhasil, keranjang otomatis dikosongkan.
+// ViewModel keranjang belanja lokal Pembeli (1 keranjang cuma boleh dari 1 lapak).
 class CartViewModel extends ChangeNotifier {
   final BuyerOrderRepository buyerOrderRepository;
 
@@ -26,55 +20,41 @@ class CartViewModel extends ChangeNotifier {
 
   CartViewModel({required this.buyerOrderRepository});
 
-  /// ID lapak aktif yang produknya sedang ada di keranjang (null jika keranjang kosong).
   int? get storeId => _storeId;
-
-  /// Nama lapak aktif untuk ditampilkan di header halaman keranjang.
   String? get storeName => _storeName;
-
-  /// Daftar item keranjang (read-only agar hanya bisa diubah lewat method di ViewModel ini).
   List<CartItemModel> get items => List.unmodifiable(_items);
 
   bool get isEmpty => _items.isEmpty;
   bool get isCheckingOut => _isCheckingOut;
   String? get errorMessage => _errorMessage;
-
-  /// Kode error bisnis terakhir saat checkout (misal `STORE_CLOSED`, `INSUFFICIENT_STOCK`).
   String? get lastErrorCode => _lastErrorCode;
 
-  /// Total jumlah seluruh unit barang di keranjang (dipakai untuk angka badge ikon keranjang).
+  // Hitungan ringkas untuk badge keranjang & ringkasan total harga
   int get totalQuantity =>
       _items.fold(0, (sum, item) => sum + item.quantity);
 
-  /// Total harga diskon yang akan dibayar pembeli di lapak (dalam Rupiah).
   int get totalPrice =>
       _items.fold(0, (sum, item) => sum + item.subtotal);
 
-  /// Total penghematan uang dibandingkan harga normal (dalam Rupiah).
   int get totalSavings =>
       _items.fold(0, (sum, item) => sum + item.totalSavings);
 
-  /// Total berat bahan pangan yang akan diselamatkan dari keranjang ini (dalam kg).
   double get totalWeightKg =>
       _items.fold(0.0, (sum, item) => sum + item.totalWeightKg);
 
-  /// Mengambil jumlah unit produk tertentu yang saat ini ada di keranjang (0 jika belum ada).
+  // Cek jumlah 1 produk yang sudah ada di keranjang (0 kalau belum masuk)
   int getItemQuantity(int productId) {
     final index = _items.indexWhere((item) => item.productId == productId);
     if (index == -1) return 0;
     return _items[index].quantity;
   }
 
-  /// Mengecek apakah produk yang akan ditambahkan berasal dari lapak berbeda dengan keranjang saat ini.
-  /// View bisa memakai ini untuk menampilkan dialog konfirmasi "Ganti isi keranjang?".
+  // Cek apakah produk baru berasal dari lapak berbeda (untuk dialog konfirmasi ganti lapak)
   bool isFromDifferentStore(int incomingStoreId) {
     return _storeId != null && _items.isNotEmpty && _storeId != incomingStoreId;
   }
 
-  /// Menambahkan produk ke keranjang lokal.
-  ///
-  /// Mengembalikan `false` jika produk berasal dari lapak berbeda dan [replaceIfDifferentStore]
-  /// masih `false`, atau jika stok tidak tersedia.
+  // Tambah produk ke keranjang; return false kalau beda lapak dan belum diizinkan ganti
   bool addProduct(
     ProductModel product, {
     int quantity = 1,
@@ -125,7 +105,7 @@ class CartViewModel extends ChangeNotifier {
     return true;
   }
 
-  /// Menambah jumlah 1 unit pada item di keranjang (tetap dibatasi oleh stok maksimal jika ada).
+  // Tambah 1 qty item (dibatasi stok maksimal kalau ada)
   void incrementQuantity(int productId) {
     final index = _items.indexWhere((item) => item.productId == productId);
     if (index == -1) return;
@@ -142,7 +122,7 @@ class CartViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mengurangi jumlah 1 unit pada item di keranjang (otomatis terhapus jika turun di bawah 1).
+  // Kurangi 1 qty item (otomatis terhapus kalau tinggal 1 lalu dikurangi)
   void decrementQuantity(int productId) {
     final index = _items.indexWhere((item) => item.productId == productId);
     if (index == -1) return;
@@ -158,7 +138,6 @@ class CartViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Menghapus 1 jenis produk dari keranjang.
   void removeItem(int productId) {
     _clearError();
     _items.removeWhere((item) => item.productId == productId);
@@ -169,7 +148,6 @@ class CartViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mengosongkan seluruh isi keranjang.
   void clearCart() {
     _items.clear();
     _storeId = null;
@@ -178,8 +156,7 @@ class CartViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mengisi ulang keranjang dari detail pesanan lama (fitur tombol "Pesan Lagi").
-  /// Mengembalikan `false` jika [order.items] kosong (artinya detail order perlu dimuat dulu).
+  // Isi ulang keranjang dari detail pesanan lama (fitur tombol "Pesan Lagi")
   bool reorderFromOrder(OrderModel order) {
     _clearError();
     if (order.items.isEmpty) {
@@ -197,8 +174,7 @@ class CartViewModel extends ChangeNotifier {
     return true;
   }
 
-  /// Mengirim seluruh isi keranjang ke server untuk membuat pesanan baru.
-  /// Mengembalikan [OrderModel] baru jika sukses (sekaligus mengosongkan keranjang), atau null jika gagal.
+  // Kirim isi keranjang ke server untuk buat pesanan baru, lalu kosongkan keranjang kalau sukses
   Future<OrderModel?> checkout() async {
     if (_storeId == null || _items.isEmpty) {
       _errorMessage = 'Keranjang masih kosong.';
@@ -216,7 +192,6 @@ class CartViewModel extends ChangeNotifier {
         items: _items,
       );
 
-      // Kosongkan keranjang setelah pesanan resmi tercatat di server.
       _items.clear();
       _storeId = null;
       _storeName = null;

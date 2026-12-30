@@ -6,10 +6,7 @@ import '../../domain/models/category_model.dart';
 import '../../domain/models/pagination_meta.dart';
 import '../../domain/models/product_model.dart';
 
-/// ViewModel halaman Beranda / Katalog & Detail Produk di sisi Pembeli.
-///
-/// Mengelola 5 kategori baku, daftar produk dengan pencarian/filter/sorting/pagination,
-/// serta data detail ketika pembeli membuka salah satu kartu produk.
+// ViewModel halaman katalog, pencarian, filter, pagination, dan detail produk Pembeli.
 class CatalogViewModel extends ChangeNotifier {
   final ProductRepository productRepository;
 
@@ -18,7 +15,7 @@ class CatalogViewModel extends ChangeNotifier {
   PaginationMeta? _meta;
   ProductModel? _selectedProduct;
 
-  // State filter aktif (setiap perubahan filter otomatis mereset halaman ke 1).
+  // Filter aktif (tiap ganti filter, halaman otomatis balik ke 1)
   String _searchQuery = '';
   String? _selectedDistrict;
   int? _selectedCategoryId;
@@ -33,16 +30,9 @@ class CatalogViewModel extends ChangeNotifier {
 
   CatalogViewModel({required this.productRepository});
 
-  /// Daftar 5 kategori bahan pangan untuk chip filter di beranda.
   List<CategoryModel> get categories => _categories;
-
-  /// Daftar produk yang sedang tampil di layar katalog.
   List<ProductModel> get products => _products;
-
-  /// Informasi halaman saat ini (currentPage, lastPage, total).
   PaginationMeta? get meta => _meta;
-
-  /// Detail lengkap produk yang sedang dibuka di halaman Detail Produk.
   ProductModel? get selectedProduct => _selectedProduct;
 
   String get searchQuery => _searchQuery;
@@ -57,10 +47,9 @@ class CatalogViewModel extends ChangeNotifier {
   bool get isLoadingDetail => _isLoadingDetail;
   String? get errorMessage => _errorMessage;
 
-  /// True jika masih ada halaman produk berikutnya yang bisa dimuat.
   bool get hasNextPage => _meta?.hasNextPage ?? false;
 
-  /// True jika ada minimal 1 filter/pencarian aktif (berguna untuk tombol "Reset Filter").
+  // Cek apakah ada filter aktif (untuk menampilkan tombol reset filter di UI)
   bool get hasActiveFilter =>
       _searchQuery.isNotEmpty ||
       _selectedDistrict != null ||
@@ -69,7 +58,7 @@ class CatalogViewModel extends ChangeNotifier {
       _availableNowOnly ||
       _sortBy != 'newest';
 
-  /// Memuat kategori dan halaman pertama katalog sekaligus saat beranda pertama kali dibuka.
+  // Muat 5 kategori dan halaman pertama katalog bersamaan saat beranda dibuka
   Future<void> initialize() async {
     _isLoading = true;
     _errorMessage = null;
@@ -103,7 +92,7 @@ class CatalogViewModel extends ChangeNotifier {
     }
   }
 
-  /// Memuat daftar produk sesuai filter aktif (`resetPage: true` untuk halaman 1 / pull-to-refresh).
+  // Ambil katalog sesuai filter aktif (resetPage: true = mulai lagi dari halaman 1)
   Future<void> loadProducts({bool resetPage = true}) async {
     if (resetPage) {
       _isLoading = true;
@@ -144,46 +133,39 @@ class CatalogViewModel extends ChangeNotifier {
     }
   }
 
-  /// Memuat halaman berikutnya ketika pengguna mencapai bagian bawah daftar katalog.
+  // Muat halaman berikutnya saat user scroll ke bawah
   Future<void> loadMoreProducts() => loadProducts(resetPage: false);
 
-  /// Mengubah kata kunci pencarian lalu langsung memuat ulang dari halaman 1.
   Future<void> setSearchQuery(String query) {
     _searchQuery = query.trim();
     return loadProducts(resetPage: true);
   }
 
-  /// Memilih filter kecamatan Makassar (kirim null untuk menampilkan semua kecamatan).
   Future<void> setDistrict(String? district) {
     _selectedDistrict = district;
     return loadProducts(resetPage: true);
   }
 
-  /// Memilih filter kategori (kirim null untuk menampilkan semua kategori).
   Future<void> setCategory(int? categoryId) {
     _selectedCategoryId = categoryId;
     return loadProducts(resetPage: true);
   }
 
-  /// Memfilter produk khusus dari 1 lapak tertentu (kirim null untuk semua lapak).
   Future<void> setStoreFilter(int? storeId) {
     _selectedStoreId = storeId;
     return loadProducts(resetPage: true);
   }
 
-  /// Mengaktifkan/mematikan filter produk yang sesi pengambilannya sedang aktif sekarang.
   Future<void> setAvailableNowOnly(bool value) {
     _availableNowOnly = value;
     return loadProducts(resetPage: true);
   }
 
-  /// Mengubah urutan katalog (`newest`, `cheapest`, `highest_discount`, `highest_rating`).
   Future<void> setSortBy(String sort) {
     _sortBy = sort;
     return loadProducts(resetPage: true);
   }
 
-  /// Mengembalikan semua filter ke pengaturan awal lalu memuat ulang halaman 1.
   Future<void> resetFilters() {
     _searchQuery = '';
     _selectedDistrict = null;
@@ -194,7 +176,7 @@ class CatalogViewModel extends ChangeNotifier {
     return loadProducts(resetPage: true);
   }
 
-  /// Memuat detail lengkap 1 produk saat kartu produk dibuka oleh pembeli.
+  // Ambil detail lengkap 1 produk saat kartu diklik
   Future<void> loadProductDetail(int productId) async {
     _isLoadingDetail = true;
     _errorMessage = null;
@@ -212,7 +194,6 @@ class CatalogViewModel extends ChangeNotifier {
     }
   }
 
-  /// Membersihkan data detail produk saat keluar dari halaman Detail Produk.
   void clearSelectedProduct() {
     _selectedProduct = null;
     notifyListeners();
