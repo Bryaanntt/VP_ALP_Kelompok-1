@@ -1,32 +1,15 @@
-/// Model satu baris barang yang tersimpan di dalam pesanan (snapshot saat checkout).
-///
-/// Server menyimpan salinan nama, harga, dan berat saat pesanan dibuat supaya
-/// riwayat transaksi tidak ikut berubah meskipun penjual mengedit atau menghapus produk nanti.
-/// Dipakai oleh endpoint: #11 (create order), #13 (buyer order detail), dan #20 (check pickup code).
+// Data 1 baris barang di dalam pesanan (harga & berat dicatat saat checkout).
 class OrderItemModel {
-  /// ID baris order_item di server.
   final int id;
-
-  /// ID produk asli yang dibeli (dipakai juga saat tombol "Pesan Lagi" ditekan).
   final int productId;
-
   final String name;
   final String unit;
   final int quantity;
-
-  /// Harga normal produk pada saat pesanan dibuat.
   final int originalPriceAtOrder;
-
-  /// Harga diskon produk yang dibayar pada saat pesanan dibuat.
   final int priceAtOrder;
-
-  /// Berat per unit (kg) pada saat pesanan dibuat.
   final double weightKgPerUnit;
-
   final String pickupStart;
   final String pickupDeadline;
-
-  /// URL foto produk (boleh null jika produk tidak punya foto).
   final String? photoUrl;
 
   const OrderItemModel({
@@ -43,7 +26,6 @@ class OrderItemModel {
     this.photoUrl,
   });
 
-  /// Mengubah 1 objek di dalam array `"items"` JSON menjadi [OrderItemModel].
   factory OrderItemModel.fromJson(Map<String, dynamic> json) {
     return OrderItemModel(
       id: (json['id'] as num).toInt(),
@@ -61,6 +43,5 @@ class OrderItemModel {
     );
   }
 
-  /// Total harga untuk baris item ini (`priceAtOrder * quantity`).
   int get subtotal => priceAtOrder * quantity;
 }

@@ -1,37 +1,16 @@
-/// Model satu ulasan Pembeli terhadap sebuah lapak.
-///
-/// Dipakai oleh 2 endpoint:
-/// - #16 POST /orders/{id}/rating (saat pembeli selesai mengirim ulasan baru)
-/// - #17 GET /stores/{id}/ratings (daftar ulasan publik pada halaman lapak)
-///
-/// Catatan field nullable:
-/// - [comment] opsional sehingga bisa null.
-/// - [storeAverageRating] & [storeRatingCount] hanya dikirim pada response #16 (null di #17).
+// Data 1 ulasan bintang dan komentar Pembeli untuk lapak (#16 & #17).
 class RatingModel {
   final int id;
   final int orderId;
   final int storeId;
   final String buyerName;
-
-  /// Nilai rating bintang 1 sampai 5.
-  final int rating;
-
-  /// Daftar tag pilihan pembeli (contoh: `['sesuai_foto', 'ambil_cepat']`).
+  final int rating; // Bintang 1 - 5
   final List<String> tags;
-
-  /// Komentar teks dari pembeli (opsional, maks. 300 karakter, boleh null).
-  final String? comment;
-
-  /// Ringkasan produk yang dibeli pada pesanan tersebut.
+  final String? comment; // Opsional
   final String itemsSummary;
-
   final DateTime createdAt;
-
-  /// Rata-rata rating terbaru lapak setelah ulasan ini masuk (khusus response #16).
-  final double? storeAverageRating;
-
-  /// Total jumlah ulasan terbaru lapak setelah ulasan ini masuk (khusus response #16).
-  final int? storeRatingCount;
+  final double? storeAverageRating; // Hanya dikirim saat baru submit rating (#16)
+  final int? storeRatingCount; // Hanya dikirim saat baru submit rating (#16)
 
   const RatingModel({
     required this.id,
@@ -69,19 +48,12 @@ class RatingModel {
   }
 }
 
-/// Model statistik ringkasan bintang & jumlah tag pada halaman Ulasan Lapak (#17).
+// Ringkasan sebaran bintang (5..1) dan jumlah tiap tag pada halaman Ulasan Lapak (#17).
 class RatingSummaryModel {
-  /// Nilai rata-rata bintang lapak (contoh: `4.8`).
   final double averageRating;
-
-  /// Total jumlah ulasan masuk (contoh: `24`).
   final int ratingCount;
-
-  /// Jumlah pemberi rating untuk tiap bintang: `{'5': 18, '4': 4, '3': 2, '2': 0, '1': 0}`.
-  final Map<String, int> breakdown;
-
-  /// Jumlah kemunculan masing-masing tag: `{'sesuai_foto': 18, 'layak_masak': 15, ...}`.
-  final Map<String, int> tagCounts;
+  final Map<String, int> breakdown; // Misal {'5': 18, '4': 4, '3': 2, '2': 0, '1': 0}
+  final Map<String, int> tagCounts; // Misal {'sesuai_foto': 18, 'ambil_cepat': 9}
 
   const RatingSummaryModel({
     required this.averageRating,

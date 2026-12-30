@@ -1,19 +1,12 @@
 import 'product_model.dart';
 import 'store_model.dart';
 
-/// Model angka KPI ringkas pada halaman Dasbor Mitra Penjual (#22).
+// Angka ringkasan KPI di bagian atas Dasbor Penjual (#22).
 class SellerDashboardSummary {
-  /// Jumlah pesanan aktif (`ready_pickup`) yang menunggu diambil pembeli.
-  final int pendingPickups;
-
-  /// Total berat bahan yang berhasil diselamatkan minggu ini (dalam kg).
+  final int pendingPickups; // Pesanan yang menunggu diambil pembeli
   final double savedKgThisWeek;
-
-  /// Teks berat minggu ini siap tampil dari server (contoh: `"18 kg"`).
   final String savedDisplayThisWeek;
-
-  /// Jumlah produk di lapak ini yang masih aktif (`available`).
-  final int activeProducts;
+  final int activeProducts; // Produk yang masih available
 
   const SellerDashboardSummary({
     required this.pendingPickups,
@@ -33,18 +26,10 @@ class SellerDashboardSummary {
   }
 }
 
-/// Model gabungan halaman Dasbor & Tab Stok Lapak Penjual (#22 `GET /seller/dashboard`).
-///
-/// Server menggabungkan profil lapak, angka KPI, dan daftar stok produk dalam 1 request
-/// supaya halaman Dasbor Penjual cukup memanggil 1 API saja (lebih hemat & cepat).
+// Gabungan profil lapak, KPI, dan daftar stok produk di halaman Dasbor Penjual (#22).
 class SellerDashboardModel {
-  /// Profil lengkap lapak penjual (termasuk status buka/tutup `isOpen`).
   final StoreModel store;
-
-  /// Ringkasan angka KPI dasbor penjual.
   final SellerDashboardSummary summary;
-
-  /// Daftar seluruh stok bahan baku milik lapak ini.
   final List<ProductModel> products;
 
   const SellerDashboardModel({

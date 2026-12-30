@@ -1,14 +1,10 @@
 import '../constants/app_constants.dart';
 
-/// Kumpulan fungsi bantu (helper) murni Dart untuk memformat data tampilan
-/// dan menormalisasi input pengguna sesuai aturan PanganLestari.
-///
-/// Tidak memakai package eksternal tambahan agar ringan dan mudah dipahami.
+// Fungsi bantu untuk format Rupiah, nomor WA, berat, dan hitung mundur waktu ambil.
 class AppFormatters {
   AppFormatters._();
 
-  /// Memformat angka harga menjadi format Rupiah Indonesia.
-  /// Contoh: `7500` -> `'Rp 7.500'`, `195000` -> `'Rp 195.000'`.
+  // Ubah angka jadi format Rupiah, contoh: 7500 -> 'Rp 7.500'
   static String formatRupiah(int amount) {
     final isNegative = amount < 0;
     final digits = amount.abs().toString();
@@ -25,13 +21,8 @@ class AppFormatters {
     return isNegative ? '-Rp ${buffer.toString()}' : 'Rp ${buffer.toString()}';
   }
 
-  /// Menormalisasi nomor WhatsApp input pengguna ke format `628xxx`.
-  /// Contoh:
-  /// - `'0812-3456-7890'` -> `'6281234567890'`
-  /// - `'+62 812 3456 7890'` -> `'6281234567890'`
-  /// - `'6281234567890'` -> `'6281234567890'`
+  // Rapikan nomor WA jadi format 628xxx (misal '0812-3456' -> '628123456')
   static String normalizePhoneTo62(String rawPhone) {
-    // Hapus semua karakter selain angka (spasi, tanda +, tanda -, dll.)
     final digitsOnly = rawPhone.replaceAll(RegExp(r'[^0-9]'), '');
 
     if (digitsOnly.isEmpty) return '';
@@ -44,21 +35,17 @@ class AppFormatters {
     return digitsOnly;
   }
 
-  /// Memformat berat dalam kilogram mengikuti aturan `saved_display` pada API:
-  /// - Di bawah 1 kg tampil dalam gram (contoh: `0.5` -> `'500 gr'`).
-  /// - 1 kg ke atas tampil dalam kg dengan koma (contoh: `4.5` -> `'4,5 kg'`, `18.0` -> `'18 kg'`).
+  // Format berat: < 1 kg jadi gram ('500 gr'), >= 1 kg jadi kg ('4,5 kg' atau '18 kg')
   static String formatWeightKg(double weightKg) {
     if (weightKg < 1.0) {
       final grams = (weightKg * 1000).round();
       return '$grams gr';
     }
 
-    // Jika bilangan bulat (misal 18.0), hilangkan angka di belakang koma.
     if (weightKg == weightKg.roundToDouble()) {
       return '${weightKg.round()} kg';
     }
 
-    // Tampilkan maksimal 2 angka di belakang koma dan ganti titik menjadi koma.
     final formatted = weightKg
         .toStringAsFixed(2)
         .replaceAll(RegExp(r'0+$'), '')
@@ -68,8 +55,7 @@ class AppFormatters {
     return '$formatted kg';
   }
 
-  /// Menghitung teks sisa waktu pengambilan sebelum [expiresAt] habis.
-  /// Parameter [now] bersifat opsional agar fungsi ini mudah diuji pada unit test.
+  // Hitung teks sisa waktu ambil sebelum pesanan kedaluwarsa
   static String formatRemainingTime(DateTime expiresAt, {DateTime? now}) {
     final currentTime = now ?? DateTime.now();
     final remaining = expiresAt.difference(currentTime);
@@ -88,8 +74,7 @@ class AppFormatters {
     return '$minutes mnt $seconds dtk';
   }
 
-  /// Mengecek apakah pesanan berada di rentang boleh perpanjang (+45 menit),
-  /// yaitu belum kedaluwarsa dan sisa waktu <= 15 menit.
+  // Cek apakah sisa waktu sudah <= 15 menit (syarat tombol perpanjang +45 menit aktif)
   static bool isWithinExtendWindow(DateTime expiresAt, {DateTime? now}) {
     final currentTime = now ?? DateTime.now();
     final remaining = expiresAt.difference(currentTime);

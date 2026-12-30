@@ -8,7 +8,7 @@ import '../../domain/models/store_model.dart';
 import '../services/api_client.dart';
 import 'auth_repository.dart';
 
-/// Wadah hasil daftar pesanan Penjual (#19) beserta ringkasan omzet & paginasi.
+// Gabungan hasil daftar pesanan lapak (#19) + ringkasan omzet + pagination.
 class SellerOrderListResult {
   final SellerOrderSummary summary;
   final List<SellerOrderModel> orders;
@@ -21,7 +21,7 @@ class SellerOrderListResult {
   });
 }
 
-/// Wadah hasil konfirmasi lunas & serah terima barang di lapak (#21).
+// Hasil konfirmasi pembayaran lunas di lapak (#21).
 class VerifyOrderResult {
   final String status;
   final String paymentMethod;
@@ -34,15 +34,7 @@ class VerifyOrderResult {
   });
 }
 
-/// Repository operasional lapak dan verifikasi pesanan di sisi Mitra Penjual.
-///
-/// Mencakup 6 endpoint:
-/// - #19 list seller orders (pesanan masuk / riwayat + ringkasan omzet)
-/// - #20 check pickup code (validasi kode PL-XXXX sebelum terima uang)
-/// - #21 verify and complete order (konfirmasi lunas tunai / qris_lapak)
-/// - #22 get seller dashboard (profil lapak + KPI + daftar stok produk)
-/// - #23 update store profile (edit nama, alamat, kecamatan, jam, maps)
-/// - #24 toggle store status (buka / tutup lapak sementara)
+// Repository khusus operasional lapak & verifikasi pesanan Penjual (#19-#24).
 class SellerRepository {
   final ApiClient apiClient;
   final AuthRepository authRepository;
@@ -52,7 +44,7 @@ class SellerRepository {
     required this.authRepository,
   });
 
-  /// #19 Mengambil daftar pesanan lapak berdasarkan status, periode waktu, dan pencarian kode/nama.
+  // #19 Ambil daftar pesanan masuk / riwayat lapak + ringkasan omzet
   Future<SellerOrderListResult> getSellerOrders({
     String status = AppConstants.orderStatusReadyPickup,
     String period = 'week',
@@ -93,7 +85,7 @@ class SellerRepository {
     );
   }
 
-  /// #20 Memvalidasi kode pengambilan `PL-XXXX` yang ditunjukkan pembeli di lapak.
+  // #20 Cek validitas kode ambil PL-XXXX sebelum terima pembayaran
   Future<SellerOrderModel> checkPickupCode(String orderCode) async {
     final normalizedCode = orderCode.trim().toUpperCase();
     if (normalizedCode.isEmpty) {
@@ -114,7 +106,7 @@ class SellerRepository {
     return SellerOrderModel.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  /// #21 Mengonfirmasi barang sudah diserahkan dan pembayaran lunas (`tunai` atau `qris_lapak`).
+  // #21 Konfirmasi serah terima barang & pembayaran lunas (tunai atau qris_lapak)
   Future<VerifyOrderResult> verifyAndCompleteOrder({
     required String orderCode,
     required String paymentMethod,
@@ -152,7 +144,7 @@ class SellerRepository {
     );
   }
 
-  /// #22 Mengambil profil lapak, angka KPI dasbor, dan seluruh daftar stok produk lapak.
+  // #22 Ambil profil lapak, KPI dasbor, & daftar stok produk
   Future<SellerDashboardModel> getSellerDashboard() async {
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.get(
@@ -165,12 +157,12 @@ class SellerRepository {
       response['data'] as Map<String, dynamic>,
     );
 
-    // Sinkronkan profil lapak terbaru ke AuthRepository (SSOT sesi).
+    // Sync profil lapak terbaru ke AuthRepository
     authRepository.syncLocalStore(dashboard.store);
     return dashboard;
   }
 
-  /// #23 Memperbarui profil lapak penjual (nama, alamat, kecamatan, jam buka, link maps).
+  // #23 Edit profil lapak (nama, alamat, kecamatan, jam buka, link maps)
   Future<StoreModel> updateStoreProfile({
     String? storeName,
     String? address,
@@ -227,7 +219,7 @@ class SellerRepository {
     return updatedStore;
   }
 
-  /// #24 Mengubah status buka atau tutup sementara lapak (`is_open`).
+  // #24 Buka atau tutup lapak sementara (ubah is_open)
   Future<bool> toggleStoreStatus({required bool isOpen}) async {
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.patch(
@@ -240,7 +232,6 @@ class SellerRepository {
     final data = response['data'] as Map<String, dynamic>;
     final updatedIsOpen = (data['is_open'] as bool?) ?? isOpen;
 
-    // Sinkronkan status is_open ke cache lapak di AuthRepository (SSOT).
     final currentStore = authRepository.currentUser?.store;
     if (currentStore != null) {
       authRepository.syncLocalStore(

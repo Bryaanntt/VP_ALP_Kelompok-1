@@ -1,20 +1,11 @@
 import '../../core/constants/app_constants.dart';
 import 'order_item_model.dart';
 
-/// Model ringkasan omzet & berat pangan terselamatkan untuk halaman Pesanan Penjual.
-///
-/// Berasal dari key `"summary"` di root JSON pada endpoint #19 (`GET /seller/orders`).
+// Ringkasan omzet dan total berat diselamatkan di halaman Pesanan Penjual (#19).
 class SellerOrderSummary {
-  /// Total pendapatan lapak dari transaksi selesai pada periode terpilih (Rupiah).
   final int totalRevenue;
-
-  /// Jumlah pesanan selesai pada periode terpilih.
   final int completedCount;
-
-  /// Total berat bahan pangan terselamatkan pada periode terpilih (kg).
   final double savedKg;
-
-  /// Teks berat siap tampil dari server (contoh: `"18 kg"`).
   final String savedDisplay;
 
   const SellerOrderSummary({
@@ -34,55 +25,22 @@ class SellerOrderSummary {
   }
 }
 
-/// Model pesanan masuk dan riwayat penjualan khusus di sisi Mitra Penjual.
-///
-/// Dipisahkan dari `OrderModel` (Pembeli) supaya field khusus penjual seperti
-/// [buyerName] dan [buyerPhone] bersifat wajib (non-null) dan tidak menimbulkan dead field.
-/// Dipakai oleh endpoint:
-/// - #19 GET /seller/orders (daftar pesanan masuk / riwayat lapak)
-/// - #20 GET /seller/orders/check/{order_code} (cek validitas kode PL-XXXX + detail item)
-/// - #21 PATCH /seller/orders/{order_code}/verify (update lewat [copyWith] setelah lunas)
+// Data pesanan di sisi Penjual (daftar pesanan masuk #19 & hasil cek kode PL-XXXX #20).
 class SellerOrderModel {
   final int id;
-
-  /// Kode pengambilan pesanan (format `PL-XXXX`).
   final String orderCode;
-
-  /// Nama pembeli pemesan barang.
   final String buyerName;
-
-  /// Nomor WhatsApp pembeli (format `628xxx`) untuk memudahkan komunikasi penjual.
   final String buyerPhone;
-
-  /// Ringkasan daftar barang dalam pesanan (contoh: `"Tomat Merah Lokal · 1 kg (x2)"`).
   final String itemsSummary;
-
-  /// Total uang yang harus diterima penjual dari pembeli (Rupiah).
   final int totalPrice;
-
-  /// Status pesanan: `'ready_pickup'`, `'completed'`, `'cancelled'`, atau `'expired'`.
   final String status;
-
-  /// Jika [isExtended] == true, tampilan Penjual menampilkan badge `'Di jalan (+45 mnt)'`.
-  final bool isExtended;
-
-  /// Batas waktu pengambilan pesanan sebelum hangus.
+  final bool isExtended; // Kalau true, tampilkan badge 'Di jalan (+45 mnt)'
   final DateTime pickupExpiresAt;
-
-  /// Metode bayar setelah diverifikasi (`'tunai'` / `'qris_lapak'`, null jika belum lunas).
   final String? paymentMethod;
-
-  /// Waktu verifikasi lunas (null jika belum lunas).
   final DateTime? verifiedAt;
-
-  /// Pihak pembatal (`'buyer'` jika dibatalkan pembeli, selain itu null).
   final String? cancelledBy;
-
-  /// Waktu pesanan dibuat (tersedia di #19; bisa null pada response #20).
   final DateTime? createdAt;
-
-  /// Rincian barang lengkap (terisi pada #20 saat cek kode ambil; kosong pada #19).
-  final List<OrderItemModel> items;
+  final List<OrderItemModel> items; // Terisi saat cek kode ambil (#20)
 
   const SellerOrderModel({
     required this.id,
@@ -101,7 +59,6 @@ class SellerOrderModel {
     this.items = const [],
   });
 
-  /// Mengubah JSON pesanan sisi Penjual (#19, #20) menjadi objek [SellerOrderModel].
   factory SellerOrderModel.fromJson(Map<String, dynamic> json) {
     final rawItems = json['items'];
     final parsedItems = rawItems is List
@@ -129,10 +86,9 @@ class SellerOrderModel {
     );
   }
 
-  /// True jika pesanan masih menunggu pembeli datang mengambil dan membayar di lapak.
   bool get isReadyPickup => status == AppConstants.orderStatusReadyPickup;
 
-  /// Membuat salinan baru setelah penjual mengonfirmasi pembayaran lunas (#21 verify).
+  // Update status dan metode bayar setelah penjual klik verifikasi lunas (#21)
   SellerOrderModel copyWith({
     String? status,
     String? paymentMethod,

@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import '../../core/config/app_config.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/errors/api_exception.dart';
@@ -10,7 +9,7 @@ import '../../domain/models/product_model.dart';
 import '../services/api_client.dart';
 import 'auth_repository.dart';
 
-/// Wadah hasil daftar produk katalog beserta informasi halaman (paginasi).
+// Gabungan hasil daftar produk + info halamannya (pagination).
 class ProductListResult {
   final List<ProductModel> products;
   final PaginationMeta meta;
@@ -21,16 +20,12 @@ class ProductListResult {
   });
 }
 
-/// Repository katalog, kategori, dan manajemen stok produk (SSOT Produk & Kategori).
-///
-/// Mencakup 6 endpoint:
-/// - Publik (Pembeli & Penjual): #6 list categories, #7 list products, #8 get product detail
-/// - Terproteksi (Khusus Penjual): #9 create product, #10 update product, #25 delete product
+// Repository untuk kategori, katalog pembeli (#6-#8), dan kelola produk penjual (#9, #10, #25).
 class ProductRepository {
   final ApiClient apiClient;
   final AuthRepository authRepository;
 
-  /// Cache 5 kategori baku agar tidak memanggil API berulang kali tiap pindah halaman.
+  // Simpan 5 kategori di memori setelah diambil pertama kali biar tidak panggil API terus-terusan
   List<CategoryModel> _cachedCategories = const [];
 
   ProductRepository({
@@ -38,7 +33,7 @@ class ProductRepository {
     required this.authRepository,
   });
 
-  /// #6 Mengambil daftar 5 kategori bahan pangan (memakai cache SSOT jika sudah pernah dimuat).
+  // #6 Ambil 5 kategori bahan pangan (pakai cache kalau sudah pernah dimuat)
   Future<List<CategoryModel>> getCategories({bool forceRefresh = false}) async {
     if (!forceRefresh && _cachedCategories.isNotEmpty) {
       return _cachedCategories;
@@ -55,7 +50,7 @@ class ProductRepository {
     return _cachedCategories;
   }
 
-  /// #7 Mengambil katalog produk tersedia dengan dukungan pencarian, filter, sorting, & halaman.
+  // #7 Ambil katalog produk dengan search, filter, sort, dan halaman
   Future<ProductListResult> getProducts({
     String? search,
     String? district,
@@ -95,7 +90,7 @@ class ProductRepository {
     return ProductListResult(products: products, meta: meta);
   }
 
-  /// #8 Mengambil detail lengkap 1 produk beserta kategori, daftar foto, dan profil lapak.
+  // #8 Ambil detail lengkap 1 produk
   Future<ProductModel> getProductDetail(int productId) async {
     final response = await apiClient.get(
       ApiEndpoints.productDetail(productId),
@@ -103,7 +98,7 @@ class ProductRepository {
     return ProductModel.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  /// #9 Mitra Penjual menambahkan stok bahan baku baru (wajib 1 foto, opsional foto ke-2).
+  // #9 Penjual tambah stok produk baru (wajib 1 foto, foto ke-2 opsional)
   Future<ProductModel> createProduct({
     required String name,
     required List<int> categoryIds,
@@ -118,7 +113,6 @@ class ProductRepository {
     required String photoPath,
     String? photo2Path,
   }) async {
-    // Pengecekan aturan data sebelum dikirim ke server.
     if (name.trim().isEmpty || conditionNote.trim().isEmpty) {
       throw const ApiException(
         statusCode: 422,
@@ -202,10 +196,7 @@ class ProductRepository {
     return ProductModel.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  /// #10 Mitra Penjual memperbarui data produk (stok, harga, kategori, jam sesi, status, atau foto).
-  ///
-  /// Jika ada penggantian/penghapusan foto, request otomatis memakai multipart `POST` dengan
-  /// field `_method=PATCH`. Jika tidak ada perubahan foto, cukup memakai `PATCH` JSON biasa.
+  // #10 Penjual edit produk (kalau ganti foto pakai POST + _method=PATCH, kalau tidak cukup PATCH JSON)
   Future<ProductModel> updateProduct({
     required int productId,
     String? name,
@@ -223,7 +214,6 @@ class ProductRepository {
     String? photo2Path,
     bool removePhoto2 = false,
   }) async {
-    // Pengecekan konsistensi stok, harga, dan satuan sebelum dikirim.
     if (unit != null && !AppConstants.productUnits.contains(unit)) {
       throw const ApiException(
         statusCode: 422,
@@ -309,7 +299,7 @@ class ProductRepository {
       return ProductModel.fromJson(response['data'] as Map<String, dynamic>);
     }
 
-    // Jalur tanpa perubahan foto: cukup kirim PATCH JSON agar lebih ringan.
+    // Tanpa perubahan foto, cukup kirim PATCH JSON biasa
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name.trim();
     if (categoryIds != null) body['category_ids'] = categoryIds;
@@ -333,7 +323,7 @@ class ProductRepository {
     return ProductModel.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  /// #25 Mitra Penjual menghapus produk (soft delete; ditolak 409 jika masih ada pesanan aktif).
+  // #25 Penjual hapus produk (soft delete)
   Future<void> deleteProduct(int productId) async {
     await authRepository.runAuthenticated(
       (token) => apiClient.delete(
@@ -343,7 +333,7 @@ class ProductRepository {
     );
   }
 
-  /// Pengecekan keberadaan file dan batas ukuran foto maksimal 2 MB di layer Repository.
+  // Cek file foto ada di HP dan ukurannya tidak lebih dari 2 MB
   Future<void> _validatePhotoFile(
     String filePath, {
     required String fieldLabel,
@@ -358,7 +348,7 @@ class ProductRepository {
     }
 
     final sizeBytes = await file.length();
-    if (sizeBytes > AppConfig.maxPhotoSizeBytes) {
+    if (sizeBytes > AppConstants.maxPhotoSizeBytes) {
       throw ApiException(
         statusCode: 422,
         errorCode: 'VALIDATION_ERROR',

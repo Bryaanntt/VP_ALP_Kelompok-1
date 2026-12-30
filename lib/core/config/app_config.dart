@@ -1,26 +1,17 @@
-/// Konfigurasi utama aplikasi PanganLestari (Single Source of Truth).
-///
-/// Semua pengaturan koneksi server dikumpulkan di file ini agar jika ingin
-/// berpindah dari Android Emulator ke HP fisik atau server Production,
-/// cukup ubah 1 baris pada [baseUrl] saja.
+// Pengaturan alamat server dan batas waktu koneksi HTTP.
+// Kalau mau pindah dari emulator ke HP fisik atau server online, cukup ubah baseUrl di sini.
 class AppConfig {
-  // Constructor private supaya class ini tidak perlu dibuat objeknya (cukup panggil AppConfig.baseUrl).
   AppConfig._();
 
-  /// Base URL saat menjalankan backend API secara lokal lewat Android Emulator.
-  /// Catatan: Android Emulator memakai 10.0.2.2 untuk mengakses localhost laptop.
+  // Alamat server lokal khusus Android Emulator (10.0.2.2 = localhost laptop)
   static const String baseUrlEmulator = 'http://10.0.2.2:8000/api/v1';
 
-  /// Base URL saat aplikasi sudah terhubung ke server online (Production).
+  // Alamat server online kalau sudah hosting
   static const String baseUrlProduction = 'https://panganlestari.id/api/v1';
 
-  /// Base URL aktif yang dipakai seluruh request API di aplikasi.
-  /// Ubah ke [baseUrlProduction] atau `'http://<IP-WiFi-Laptop>:8000/api/v1'` saat testing HP fisik.
+  // URL aktif yang dipakai seluruh aplikasi
   static const String baseUrl = baseUrlEmulator;
 
-  /// Batas waktu tunggu maksimal setiap request HTTP sebelum dianggap timeout.
+  // Batas tunggu maksimal request HTTP biar loading tidak muter terus kalau server macet
   static const Duration requestTimeout = Duration(seconds: 20);
-
-  /// Batas ukuran maksimal file foto yang boleh diunggah (2 MB).
-  static const int maxPhotoSizeBytes = 2 * 1024 * 1024;
 }

@@ -2,73 +2,29 @@ import '../../core/constants/app_constants.dart';
 import 'order_item_model.dart';
 import 'store_model.dart';
 
-/// Model pesanan di sisi Pembeli.
-///
-/// Dipakai oleh endpoint:
-/// - #11 POST /orders (response pesanan baru setelah checkout)
-/// - #12 GET /orders (daftar pesanan aktif & riwayat)
-/// - #13 GET /orders/{id} (detail tiket pengambilan PL-XXXX + info lapak + daftar item)
-/// - #14 PATCH /orders/{id}/extend & #15 PATCH /orders/{id}/cancel (update lewat [copyWith])
+// Data pesanan di sisi Pembeli (untuk daftar pesanan, detail tiket PL-XXXX, & riwayat).
 class OrderModel {
   final int id;
   final int storeId;
-
-  /// Nama lapak singkat (dikirim pada daftar pesanan #12; di #13 nama lapak ada di dalam [store]).
-  final String? storeName;
-
-  /// Kode tiket unik untuk ditunjukkan ke penjual saat ambil barang (format `PL-XXXX`).
-  final String orderCode;
-
-  /// Foto thumbnail item pertama pada kartu daftar pesanan (#12, boleh null).
-  final String? thumbnailUrl;
-
-  /// Teks ringkasan item pada kartu daftar pesanan (#12), contoh: `"Wortel Lokal · 500 gr (x2)"`.
-  final String? itemsSummary;
-
-  /// Total tagihan yang dibayar pembeli langsung di lapak (Rupiah).
+  final String? storeName; // Ada di daftar pesanan (#12)
+  final String orderCode; // Kode tiket ambil, misal 'PL-7492'
+  final String? thumbnailUrl; // Foto item pertama di kartu daftar (#12)
+  final String? itemsSummary; // Ringkasan barang dari server (#12)
   final int totalPrice;
-
-  /// Status pesanan: `'ready_pickup'`, `'completed'`, `'cancelled'`, atau `'expired'`.
-  final String status;
-
-  /// Jam tutup sesi paling awal dari semua item dalam pesanan (dikirim di #11 & #13).
-  final DateTime? sessionDeadlineAt;
-
-  /// Batas waktu pengambilan sebelum pesanan otomatis hangus (expired).
-  final DateTime pickupExpiresAt;
-
-  /// True jika pembeli sudah pernah menggunakan perpanjangan waktu +45 menit.
+  final String status; // ready_pickup, completed, cancelled, atau expired
+  final DateTime? sessionDeadlineAt; // Jam tutup sesi paling awal (#11 & #13)
+  final DateTime pickupExpiresAt; // Batas waktu ambil sebelum hangus
   final bool isExtended;
-
-  /// True jika menurut server tombol perpanjangan +45 menit sedang boleh ditekan.
   final bool canExtend;
-
-  /// True jika pembeli sudah memberi rating untuk pesanan ini.
   final bool hasRated;
-
-  /// Angka bintang 1-5 yang diberikan pembeli (null jika belum menilai).
   final int? userRating;
-
-  /// True jika pembeli sudah mengirim laporan kendala untuk pesanan ini.
   final bool hasReported;
-
-  /// Metode bayar saat selesai (`'tunai'` / `'qris_lapak'`, null jika belum diverifikasi).
-  final String? paymentMethod;
-
-  /// Waktu pesanan dikonfirmasi lunas oleh penjual (null jika belum selesai).
+  final String? paymentMethod; // 'tunai' / 'qris_lapak' setelah lunas
   final DateTime? verifiedAt;
-
-  /// Pihak yang membatalkan (`'buyer'` hanya jika status = `'cancelled'`, selain itu null).
-  final String? cancelledBy;
-
-  /// Waktu pesanan pertama kali dibuat.
+  final String? cancelledBy; // 'buyer' kalau dibatalkan pembeli
   final DateTime createdAt;
-
-  /// Detail lengkap profil lapak (dikirim di #13 agar pembeli bisa buka WA / Google Maps lapak).
-  final StoreModel? store;
-
-  /// Daftar detail item yang dipesan (terisi di #11 & #13; list kosong di #12).
-  final List<OrderItemModel> items;
+  final StoreModel? store; // Info lapak lengkap di halaman detail (#13)
+  final List<OrderItemModel> items; // Daftar barang lengkap di #11 & #13
 
   const OrderModel({
     required this.id,
@@ -94,7 +50,6 @@ class OrderModel {
     this.items = const [],
   });
 
-  /// Mengubah JSON pesanan sisi Pembeli (#11, #12, #13) menjadi objek [OrderModel].
   factory OrderModel.fromJson(Map<String, dynamic> json) {
     final rawItems = json['items'];
     final parsedItems = rawItems is List
@@ -131,23 +86,19 @@ class OrderModel {
     );
   }
 
-  /// Nama lapak siap tampil (otomatis ambil dari [store] jika ada, atau fallback ke [storeName]).
+  // Ambil nama lapak dari detail store kalau ada, kalau tidak pakai storeName dari list
   String get displayStoreName => store?.storeName ?? storeName ?? '';
 
-  /// True jika pesanan masih aktif menunggu diambil pembeli.
   bool get isReadyPickup => status == AppConstants.orderStatusReadyPickup;
-
-  /// True jika pesanan sudah selesai & lunas.
   bool get isCompleted => status == AppConstants.orderStatusCompleted;
 
-  /// True jika tombol "Beri Rating" boleh ditampilkan (hanya pesanan selesai & belum dinilai).
+  // Rating cuma boleh untuk pesanan selesai yang belum pernah dinilai
   bool get canRate => isCompleted && !hasRated;
 
-  /// True jika tombol "Laporkan" boleh ditampilkan (hanya pesanan di Riwayat & belum pernah dilaporkan).
+  // Laporan cuma boleh untuk pesanan di Riwayat (bukan ready_pickup) & maksimal 1x
   bool get canReport => !isReadyPickup && !hasReported;
 
-  /// Membuat salinan baru [OrderModel] setelah aksi perpanjang (#14), batal (#15),
-  /// kirim rating (#16), atau kirim laporan (#18) berhasil.
+  // Perbarui sebagian field setelah extend, cancel, kirim rating, atau kirim laporan
   OrderModel copyWith({
     String? status,
     DateTime? pickupExpiresAt,

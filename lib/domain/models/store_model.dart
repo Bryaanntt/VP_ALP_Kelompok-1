@@ -1,38 +1,14 @@
-/// Model profil lapak milik Mitra Penjual.
-///
-/// Dipakai oleh banyak endpoint (#1, #4, #7, #8, #13, #17, #22, #23, #24).
-/// Catatan field nullable:
-/// - [mapsUrl] bertipe nullable (`String?`) karena opsional saat daftar/edit lapak.
-/// - Khusus endpoint #17 (`GET /stores/{id}/ratings`), server hanya mengirim 3 field
-///   (`id`, `store_name`, `address`), sehingga field lain diberi nilai bawaan aman agar tidak error.
+// Data profil lapak milik Mitra Penjual.
 class StoreModel {
   final int id;
-
-  /// Nama lapak penjual (contoh: `"Lapak Daeng Rani"`).
   final String storeName;
-
-  /// Alamat lengkap lokasi lapak.
   final String address;
-
-  /// Kecamatan lapak (salah satu dari 15 kecamatan baku Makassar).
   final String district;
-
-  /// Nomor WhatsApp lapak dalam format `628xxx`.
   final String phone;
-
-  /// Jam operasional pengambilan di lapak (contoh: `"08:00-19:00 WITA"`).
   final String pickupHours;
-
-  /// Tautan Google Maps lapak (boleh null jika penjual tidak mengisi).
-  final String? mapsUrl;
-
-  /// Status buka/tutup lapak saat ini (`true` = buka, `false` = tutup sementara).
-  final bool isOpen;
-
-  /// Rata-rata rating bintang lapak (skala 0.0 sampai 5.0).
+  final String? mapsUrl; // Opsional, boleh kosong
+  final bool isOpen; // true = lapak buka, false = tutup sementara
   final double averageRating;
-
-  /// Jumlah total ulasan yang pernah diberikan pembeli ke lapak ini.
   final int ratingCount;
 
   const StoreModel({
@@ -48,7 +24,6 @@ class StoreModel {
     required this.ratingCount,
   });
 
-  /// Mengubah JSON `"store"` dari server menjadi objek [StoreModel].
   factory StoreModel.fromJson(Map<String, dynamic> json) {
     return StoreModel(
       id: (json['id'] as num).toInt(),
@@ -64,7 +39,7 @@ class StoreModel {
     );
   }
 
-  /// Membuat salinan baru [StoreModel] dengan hanya mengganti field yang berubah.
+  // Salin data lapak dengan hanya mengganti field yang berubah (misal saat toggle buka/tutup)
   StoreModel copyWith({
     String? storeName,
     String? address,

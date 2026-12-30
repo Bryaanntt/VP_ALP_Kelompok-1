@@ -7,21 +7,15 @@ import 'package:http/http.dart' as http;
 import '../../core/config/app_config.dart';
 import '../../core/errors/api_exception.dart';
 
-/// Service murni pengantar komunikasi HTTP ke server API PanganLestari.
-///
-/// Sesuai pemisahan tanggung jawab (Service vs Repository):
-/// - Class ini TIDAK berisi logika bisnis, TIDAK memvalidasi ukuran/isi data,
-///   dan TIDAK mengelola penyimpanan token atau status logout.
-/// - Tugasnya hanya mengantar request (`GET`, `POST`, `PATCH`, `DELETE`, `multipart`),
-///   memasang header HTTP standar, lalu mengembalikan JSON mentah atau melempar [ApiException].
-/// - Semua pengecekan aturan data, baca/hapus token, dan parsing ke Model dilakukan di Repository.
+// Service pengantar request HTTP ke server (GET, POST, PATCH, DELETE, dan upload foto multipart).
+// Tidak ada validasi bisnis atau aturan sesi di sini — semua pengecekan dilakukan di Repository.
 class ApiClient {
   final http.Client _httpClient;
 
   ApiClient({http.Client? httpClient})
       : _httpClient = httpClient ?? http.Client();
 
-  /// Mengantar request `GET` ke [endpoint] beserta query parameter & token opsional.
+  // Kirim GET (bisa tambah queryParams & authToken kalau butuh login)
   Future<Map<String, dynamic>> get(
     String endpoint, {
     Map<String, dynamic>? queryParams,
@@ -40,7 +34,7 @@ class ApiClient {
     });
   }
 
-  /// Mengantar request `POST` dengan body JSON (opsional) ke [endpoint].
+  // Kirim POST dengan body JSON
   Future<Map<String, dynamic>> post(
     String endpoint, {
     Map<String, dynamic>? body,
@@ -63,7 +57,7 @@ class ApiClient {
     });
   }
 
-  /// Mengantar request `PATCH` dengan body JSON (opsional) ke [endpoint].
+  // Kirim PATCH dengan body JSON (ubah sebagian data)
   Future<Map<String, dynamic>> patch(
     String endpoint, {
     Map<String, dynamic>? body,
@@ -86,7 +80,7 @@ class ApiClient {
     });
   }
 
-  /// Mengantar request `DELETE` ke [endpoint].
+  // Kirim DELETE untuk hapus data
   Future<Map<String, dynamic>> delete(
     String endpoint, {
     String? authToken,
@@ -104,12 +98,7 @@ class ApiClient {
     });
   }
 
-  /// Mengantar request `POST` berformat `multipart/form-data` untuk upload foto.
-  ///
-  /// Catatan teknis transportasi HTTP:
-  /// - [listFields] mengirim array seperti `category_ids` sebagai `category_ids[0]`, `category_ids[1]`, dst.
-  /// - [filePaths] memetakan nama field form-data (misal `'photo'`) ke path file lokal.
-  /// - Pengecekan keberadaan & ukuran foto (maks. 2 MB) dilakukan di Repository sebelum memanggil ini.
+  // Kirim POST multipart untuk request yang ikut upload file foto
   Future<Map<String, dynamic>> postMultipart(
     String endpoint, {
     required Map<String, String> fields,
@@ -120,7 +109,7 @@ class ApiClient {
     final uri = _buildUri(endpoint);
     final request = http.MultipartRequest('POST', uri);
 
-    // Content-Type tidak diset manual pada multipart agar boundary dibuat otomatis oleh package http.
+    // Content-Type tidak diset manual biar boundary multipart dibuat otomatis oleh http
     final headers = _buildHeaders(
       authToken: authToken,
       includeJsonContentType: false,
@@ -128,6 +117,7 @@ class ApiClient {
     request.headers.addAll(headers);
     request.fields.addAll(fields);
 
+    // Kirim field array sebagai key[0], key[1], dst. karena Map tidak bisa punya key kembar
     if (listFields != null) {
       listFields.forEach((key, values) {
         for (int i = 0; i < values.length; i++) {
@@ -136,6 +126,7 @@ class ApiClient {
       });
     }
 
+    // Lampirkan file foto dari path lokal HP
     if (filePaths != null) {
       for (final entry in filePaths.entries) {
         request.files.add(
@@ -151,12 +142,11 @@ class ApiClient {
     });
   }
 
-  /// Menutup HTTP client ketika tidak lagi digunakan.
   void close() {
     _httpClient.close();
   }
 
-  /// Menggabungkan Base URL + [endpoint] + query parameter yang tidak kosong.
+  // Gabungkan baseUrl + endpoint + query parameter yang tidak kosong
   Uri _buildUri(String endpoint, [Map<String, dynamic>? queryParams]) {
     final baseUri = Uri.parse('${AppConfig.baseUrl}$endpoint');
 
@@ -175,7 +165,7 @@ class ApiClient {
     return baseUri.replace(queryParameters: cleanedParams);
   }
 
-  /// Menyusun header wajib `Accept: application/json`, plus `Authorization` & `Content-Type` jika perlu.
+  // Siapkan header standar: Accept wajib selalu ada, Bearer & Content-Type sesuai kebutuhan
   Map<String, String> _buildHeaders({
     String? authToken,
     required bool includeJsonContentType,
@@ -195,7 +185,7 @@ class ApiClient {
     return headers;
   }
 
-  /// Menjalankan pengiriman HTTP dan mengubah error jaringan / status non-2xx menjadi [ApiException].
+  // Jalankan request dan tangkap error jaringan/timeout jadi ApiException
   Future<Map<String, dynamic>> _sendAndHandle(
     Future<http.Response> Function() requestAction,
   ) async {
@@ -223,7 +213,7 @@ class ApiClient {
     }
   }
 
-  /// Mengubah body JSON respons server menjadi `Map`, atau melempar [ApiException] jika status bukan 2xx.
+  // Ubah teks JSON dari server jadi Map; kalau status bukan 2xx, lempar ApiException
   Map<String, dynamic> _decodeResponse(http.Response response) {
     final Map<String, dynamic> decoded = response.body.isNotEmpty
         ? (jsonDecode(response.body) as Map<String, dynamic>)

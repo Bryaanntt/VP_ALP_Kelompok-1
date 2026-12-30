@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import '../../core/config/app_config.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/errors/api_exception.dart';
@@ -14,7 +13,7 @@ import '../../domain/models/store_model.dart';
 import '../services/api_client.dart';
 import 'auth_repository.dart';
 
-/// Wadah hasil daftar pesanan Pembeli (#12) beserta dampak penyelamatan pangan & paginasi.
+// Gabungan hasil daftar pesanan Pembeli (#12) + ringkasan hemat + pagination.
 class BuyerOrderListResult {
   final List<OrderModel> orders;
   final BuyerImpactModel impact;
@@ -27,7 +26,7 @@ class BuyerOrderListResult {
   });
 }
 
-/// Wadah hasil perpanjangan batas waktu pengambilan +45 menit (#14).
+// Hasil perpanjangan waktu ambil +45 menit (#14).
 class ExtendOrderResult {
   final DateTime pickupExpiresAt;
   final bool isExtended;
@@ -40,7 +39,7 @@ class ExtendOrderResult {
   });
 }
 
-/// Wadah hasil daftar ulasan publik lapak (#17) beserta info lapak, statistik bintang, & paginasi.
+// Gabungan hasil ulasan lapak (#17) + profil lapak + statistik bintang + pagination.
 class StoreRatingListResult {
   final StoreModel store;
   final RatingSummaryModel summary;
@@ -55,17 +54,7 @@ class StoreRatingListResult {
   });
 }
 
-/// Repository transaksi, rating, dan laporan di sisi Pembeli.
-///
-/// Mencakup 8 endpoint:
-/// - #11 create order (multi-item)
-/// - #12 list buyer orders (aktif / riwayat)
-/// - #13 get buyer order detail (tiket PL-XXXX & acuan Pesan Lagi)
-/// - #14 extend order (+45 menit)
-/// - #15 cancel buyer order
-/// - #16 submit store rating
-/// - #17 list store ratings (publik)
-/// - #18 submit store report (dengan foto opsional)
+// Repository untuk pesanan, rating, ulasan lapak, dan laporan di sisi Pembeli (#11-#18).
 class BuyerOrderRepository {
   final ApiClient apiClient;
   final AuthRepository authRepository;
@@ -75,7 +64,7 @@ class BuyerOrderRepository {
     required this.authRepository,
   });
 
-  /// #11 Membuat pesanan baru dari 1 lapak sekaligus (checkout multi-item).
+  // #11 Checkout multi-item dari 1 lapak
   Future<OrderModel> createOrder({
     required int storeId,
     required List<CartItemModel> items,
@@ -109,7 +98,7 @@ class BuyerOrderRepository {
     return OrderModel.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  /// #12 Mengambil daftar pesanan Pembeli (tab Aktif atau Riwayat) sekaligus menyinkronkan impact SSOT.
+  // #12 Ambil daftar pesanan Pembeli (aktif / riwayat) sekaligus sync angka hemat ke user aktif
   Future<BuyerOrderListResult> getBuyerOrders({
     String status = 'active',
     String filter = 'all',
@@ -142,7 +131,7 @@ class BuyerOrderRepository {
       (response['meta'] as Map<String, dynamic>?) ?? const {},
     );
 
-    // Sinkronkan impact terbaru ke AuthRepository agar halaman Profil selalu menampilkan angka yang sama.
+    // Sync angka hemat ke AuthRepository biar halaman Profil ikut terbarui
     authRepository.syncLocalBuyerImpact(impact);
 
     return BuyerOrderListResult(
@@ -152,7 +141,7 @@ class BuyerOrderRepository {
     );
   }
 
-  /// #13 Mengambil detail lengkap 1 pesanan (kode PL-XXXX, daftar item, info WA & Maps lapak).
+  // #13 Ambil detail 1 pesanan (kode PL-XXXX, daftar barang, WA & Maps lapak)
   Future<OrderModel> getBuyerOrderDetail(int orderId) async {
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.get(
@@ -164,7 +153,7 @@ class BuyerOrderRepository {
     return OrderModel.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  /// #14 Memperpanjang batas waktu pengambilan +45 menit (maks. 1x saat sisa <= 15 menit).
+  // #14 Perpanjang batas waktu ambil +45 menit (maks 1x saat sisa <= 15 menit)
   Future<ExtendOrderResult> extendOrder(int orderId) async {
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.patch(
@@ -181,7 +170,7 @@ class BuyerOrderRepository {
     );
   }
 
-  /// #15 Membatalkan pesanan aktif (stok otomatis dikembalikan oleh server).
+  // #15 Batalkan pesanan aktif (stok dikembalikan server)
   Future<void> cancelOrder(int orderId) async {
     await authRepository.runAuthenticated(
       (token) => apiClient.patch(
@@ -191,7 +180,7 @@ class BuyerOrderRepository {
     );
   }
 
-  /// #16 Mengirim rating bintang (1-5), tag penilaian, dan komentar opsional untuk pesanan selesai.
+  // #16 Kirim rating bintang (1-5), tag, & komentar opsional untuk pesanan selesai
   Future<RatingModel> submitStoreRating({
     required int orderId,
     required int rating,
@@ -225,7 +214,7 @@ class BuyerOrderRepository {
     return RatingModel.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  /// #17 Mengambil daftar ulasan publik & statistik bintang sebuah lapak (endpoint publik).
+  // #17 Ambil daftar ulasan publik & statistik bintang lapak (tanpa login)
   Future<StoreRatingListResult> getStoreRatings({
     required int storeId,
     String ratingFilter = 'all',
@@ -264,7 +253,7 @@ class BuyerOrderRepository {
     );
   }
 
-  /// #18 Mengirim laporan kendala transaksi dari Riwayat Pesanan (foto bukti opsional maks. 2 MB).
+  // #18 Kirim laporan kendala transaksi dari riwayat pesanan (foto bukti max 2 MB opsional)
   Future<ReportModel> submitStoreReport({
     required int orderId,
     required String reason,
@@ -304,7 +293,7 @@ class BuyerOrderRepository {
         );
       }
       final sizeBytes = await file.length();
-      if (sizeBytes > AppConfig.maxPhotoSizeBytes) {
+      if (sizeBytes > AppConstants.maxPhotoSizeBytes) {
         throw const ApiException(
           statusCode: 422,
           errorCode: 'VALIDATION_ERROR',

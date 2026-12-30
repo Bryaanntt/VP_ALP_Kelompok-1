@@ -1,16 +1,7 @@
-/// Model ringkasan dampak penyelamatan pangan khusus akun Pembeli.
-///
-/// Server mengirim data ini di dua tempat:
-/// - Di dalam `user.impact` pada endpoint #1, #2, #4, #5 (bernilai null jika role = seller).
-/// - Di root JSON `"impact"` pada endpoint #12 GET /orders.
+// Ringkasan dampak penyelamatan pangan milik Pembeli (berat diselamatkan & total hemat Rupiah).
 class BuyerImpactModel {
-  /// Total berat bahan pangan yang berhasil diselamatkan pembeli (dalam kg).
   final double savedKg;
-
-  /// Teks berat siap tampil dari server (contoh: `"500 gr"` jika < 1 kg, `"4,5 kg"` jika >= 1 kg).
-  final String savedDisplay;
-
-  /// Total penghematan uang pembeli dari harga diskon (dalam Rupiah).
+  final String savedDisplay; // Teks siap tampil dari server, misal '500 gr' atau '4,5 kg'
   final int totalSavings;
 
   const BuyerImpactModel({
@@ -19,7 +10,6 @@ class BuyerImpactModel {
     required this.totalSavings,
   });
 
-  /// Mengubah JSON `"impact"` dari server menjadi objek [BuyerImpactModel].
   factory BuyerImpactModel.fromJson(Map<String, dynamic> json) {
     return BuyerImpactModel(
       savedKg: (json['saved_kg'] as num?)?.toDouble() ?? 0.0,

@@ -1,11 +1,7 @@
 import 'order_item_model.dart';
 import 'product_model.dart';
 
-/// Model satu barang di dalam Keranjang Belanja Lokal Flutter (Client-Side Cart).
-///
-/// Keranjang dikelola di sisi Flutter (tanpa tabel `carts` di server) untuk 1 lapak sekaligus,
-/// lalu saat checkout diubah menjadi JSON `{"product_id": ..., "quantity": ...}`
-/// untuk dikirim ke endpoint #11 (`POST /orders`).
+// Data 1 item di keranjang lokal Flutter (tidak ada tabel keranjang di server).
 class CartItemModel {
   final int productId;
   final String name;
@@ -13,15 +9,9 @@ class CartItemModel {
   final int originalPrice;
   final int discountPrice;
   final double weightKgPerUnit;
-
-  /// Batas stok maksimal produk saat diambil dari katalog agar jumlah tidak melebihi stok.
-  /// Bernilai null jika item dimuat ulang dari tombol "Pesan Lagi" (riwayat order #13).
-  final int? maxStock;
-
+  final int? maxStock; // Batas stok saat tambah dari katalog (null kalau dari "Pesan Lagi")
   final String? photoUrl;
   final String pickupDeadline;
-
-  /// Jumlah unit yang dimasukkan pembeli ke keranjang (minimal 1).
   final int quantity;
 
   const CartItemModel({
@@ -37,7 +27,7 @@ class CartItemModel {
     required this.quantity,
   });
 
-  /// Membuat item keranjang langsung dari [ProductModel] yang dipilih di katalog/detail.
+  // Ubah produk dari katalog jadi item keranjang
   factory CartItemModel.fromProduct(ProductModel product, {int quantity = 1}) {
     return CartItemModel(
       productId: product.id,
@@ -53,7 +43,7 @@ class CartItemModel {
     );
   }
 
-  /// Membuat item keranjang dari [OrderItemModel] untuk fitur "Pesan Lagi" (dari #13).
+  // Ubah item riwayat pesanan jadi item keranjang (untuk tombol "Pesan Lagi")
   factory CartItemModel.fromOrderItem(OrderItemModel item) {
     return CartItemModel(
       productId: item.productId,
@@ -68,16 +58,10 @@ class CartItemModel {
     );
   }
 
-  /// Total harga diskon item ini (`discountPrice * quantity`).
   int get subtotal => discountPrice * quantity;
-
-  /// Total uang yang dihemat pembeli dari item ini dibanding harga normal.
   int get totalSavings => (originalPrice - discountPrice) * quantity;
-
-  /// Total berat bahan pangan yang diselamatkan dari item ini (kg).
   double get totalWeightKg => weightKgPerUnit * quantity;
 
-  /// Membuat salinan item keranjang dengan jumlah (`quantity`) baru tanpa merusak objek lama.
   CartItemModel copyWith({
     int? quantity,
     int? maxStock,
@@ -96,7 +80,7 @@ class CartItemModel {
     );
   }
 
-  /// Mengubah item ini menjadi format body `items[]` yang diminta endpoint #11 (`POST /orders`).
+  // Format yang dikirim ke body items[] saat checkout POST /orders
   Map<String, dynamic> toOrderRequestJson() {
     return {
       'product_id': productId,

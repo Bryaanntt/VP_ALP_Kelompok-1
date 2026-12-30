@@ -1,15 +1,13 @@
-/// Kumpulan nilai tetap (konstanta) & aturan bisnis PanganLestari (SSOT).
-///
-/// Dengan meletakkan daftar kecamatan, satuan berat, status, dan label di sini,
-/// kita menghindari salah ketik string (typo) di berbagai halaman View maupun ViewModel.
+// Nilai tetap & aturan aplikasi yang dipakai di banyak tempat (biar tidak rawan salah ketik).
 class AppConstants {
   AppConstants._();
 
-  // Role akun (1 akun = 1 role permanen)
+  // Role akun (1 akun cuma punya 1 role permanen)
   static const String roleBuyer = 'buyer';
   static const String roleSeller = 'seller';
+  static const String roleAdmin = 'admin';
 
-  // 15 kecamatan baku Kota Makassar (dipakai di dropdown Register Seller #1, Filter Katalog #7, dan Edit Lapak #23)
+  // Daftar 15 kecamatan Kota Makassar untuk dropdown daftar penjual, filter katalog, & edit lapak
   static const List<String> makassarDistricts = [
     'Biringkanaya',
     'Bontoala',
@@ -28,25 +26,17 @@ class AppConstants {
     'Wajo',
   ];
 
-  // 3 satuan berat baku produk (#9 create product, #10 update product)
+  // 3 satuan berat yang diperbolehkan saat penjual input produk
   static const List<String> productUnits = [
     '250 gr',
     '500 gr',
     '1 kg',
   ];
 
-  /// Konversi otomatis satuan berat baku ke kilogram.
-  static const Map<String, double> unitWeightInKg = {
-    '250 gr': 0.25,
-    '500 gr': 0.5,
-    '1 kg': 1.0,
-  };
-
-  // Status & urutan katalog produk (#7, #10)
+  // Status & pilihan urutkan katalog produk
   static const String productStatusAvailable = 'available';
   static const String productStatusSoldOut = 'sold_out';
 
-  /// Nilai query parameter `sort` beserta label ramah pengguna untuk UI.
   static const Map<String, String> productSortLabels = {
     'newest': 'Terbaru',
     'cheapest': 'Termurah',
@@ -54,7 +44,7 @@ class AppConstants {
     'highest_rating': 'Rating Tertinggi',
   };
 
-  // Status pesanan & metode pembayaran (#11 - #21)
+  // Status pesanan & metode bayar di lapak
   static const String orderStatusReadyPickup = 'ready_pickup';
   static const String orderStatusCompleted = 'completed';
   static const String orderStatusCancelled = 'cancelled';
@@ -68,7 +58,7 @@ class AppConstants {
     paymentMethodQrisLapak: 'QRIS Lapak',
   };
 
-  // Tag rating (#16, #17) & alasan laporan (#18)
+  // Pilihan tag saat pembeli kasih rating
   static const Map<String, String> ratingTagLabels = {
     'sesuai_foto': 'Sesuai Foto',
     'layak_masak': 'Layak Masak',
@@ -76,6 +66,7 @@ class AppConstants {
     'ambil_cepat': 'Ambil Cepat',
   };
 
+  // Alasan laporan kendala (kalau pilih 'lainnya', deskripsi wajib diisi)
   static const String reportReasonOther = 'lainnya';
 
   static const Map<String, String> reportReasonLabels = {
@@ -86,17 +77,21 @@ class AppConstants {
     reportReasonOther: 'Lainnya',
   };
 
-  // Aturan bisnis bawaan
+  // Status laporan di halaman Admin
+  static const String reportStatusPending = 'pending';
+  static const String reportStatusReviewed = 'reviewed';
+  static const String reportStatusResolved = 'resolved';
 
-  /// Maksimal pesanan aktif (ready_pickup) per pembeli secara bersamaan.
-  static const int maxActiveBuyerOrders = 5;
+  static const Map<String, String> reportStatusLabels = {
+    reportStatusPending: 'Menunggu Tinjauan',
+    reportStatusReviewed: 'Sedang Ditinjau',
+    reportStatusResolved: 'Selesai',
+  };
 
-  /// Tombol perpanjangan +45 menit hanya aktif saat sisa waktu <= 15 menit.
-  static const int extendWindowMinutes = 15;
-
-  /// Panjang minimum kata sandi saat register / login.
-  static const int minPasswordLength = 8;
-
-  /// Jam operasional bawaan lapak jika penjual tidak mengisi saat daftar.
+  // Batas aturan aplikasi
+  static const int maxActiveBuyerOrders = 5; // Maksimal pesanan aktif pembeli
+  static const int extendWindowMinutes = 15; // Tombol +45 mnt aktif saat sisa <= 15 mnt
+  static const int minPasswordLength = 8; // Minimal panjang sandi
   static const String defaultPickupHours = '08:00-19:00 WITA';
+  static const int maxPhotoSizeBytes = 2 * 1024 * 1024; // Batas upload foto max 2 MB
 }

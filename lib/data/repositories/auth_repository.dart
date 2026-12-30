@@ -8,22 +8,14 @@ import '../../domain/models/user_model.dart';
 import '../services/api_client.dart';
 import '../services/token_storage_service.dart';
 
-/// Repository autentikasi dan sesi pengguna (Single Source of Truth sesi).
-///
-/// Tanggung jawab utama:
-/// 1. Mengelola endpoint akun (#1 register, #2 login, #3 logout, #4 get profile, #5 update profile).
-/// 2. Menjadi satu-satunya layer yang menyimpan, membaca, dan menghapus token lewat [TokenStorageService].
-/// 3. Menyimpan cache user aktif ([currentUser]) dan menyinkronkannya saat data lapak atau
-///    dampak penghematan berubah di repository lain.
-/// 4. Menyediakan [runAuthenticated] agar seluruh repository lain memakai jalur token dan
-///    penanganan sesi habis (HTTP 401) yang sama.
+// Repository untuk urusan akun, profil, dan sesi login (SSOT user & token).
 class AuthRepository {
   final ApiClient apiClient;
   final TokenStorageService tokenStorage;
 
   UserModel? _currentUser;
 
-  /// Callback yang dipasang `AuthViewModel` agar layar langsung tahu saat sesi berakhir (HTTP 401).
+  // Dipakai AuthViewModel supaya layar langsung tahu kalau sesi tiba-tiba habis (401)
   void Function()? onSessionExpired;
 
   AuthRepository({
@@ -32,15 +24,11 @@ class AuthRepository {
     this.onSessionExpired,
   });
 
-  /// Data akun aktif terakhir yang tersimpan di memori (Single Source of Truth).
+  // Data user aktif terakhir yang disimpan di memori
   UserModel? get currentUser => _currentUser;
 
-  /// Menjalankan aksi yang membutuhkan Bearer Token secara terpusat.
-  ///
-  /// Alurnya:
-  /// 1. Cek apakah token tersedia di penyimpanan lokal.
-  /// 2. Jalankan [action] sambil mengirim token ke [ApiClient].
-  /// 3. Jika server membalas 401 (`UNAUTHENTICATED`), bersihkan token & user lokal lalu beri tahu ViewModel.
+  // Jalur terpusat untuk semua request yang butuh token login.
+  // Otomatis baca token dari HP dan hapus sesi lokal kalau server balas 401.
   Future<T> runAuthenticated<T>(
     Future<T> Function(String token) action,
   ) async {
@@ -63,19 +51,19 @@ class AuthRepository {
     }
   }
 
-  /// Menyinkronkan data lapak terbaru ke cache [currentUser] (dipanggil dari `SellerRepository`).
+  // Update data lapak di cache user aktif (dipanggil dari SellerRepository)
   void syncLocalStore(StoreModel updatedStore) {
     if (_currentUser == null || !_currentUser!.isSeller) return;
     _currentUser = _currentUser!.copyWith(store: updatedStore);
   }
 
-  /// Menyinkronkan data dampak hemat pangan terbaru ke cache [currentUser] (dipanggil dari `BuyerOrderRepository`).
+  // Update angka dampak hemat di cache user aktif (dipanggil dari BuyerOrderRepository)
   void syncLocalBuyerImpact(BuyerImpactModel updatedImpact) {
     if (_currentUser == null || !_currentUser!.isBuyer) return;
     _currentUser = _currentUser!.copyWith(impact: updatedImpact);
   }
 
-  /// #1 Mendaftarkan akun baru (Pembeli atau Mitra Penjual) dan langsung menyimpan sesi login.
+  // #1 Daftar akun baru (pembeli atau penjual) lalu langsung simpan token & user
   Future<UserModel> register({
     required String name,
     required String phone,
@@ -126,7 +114,7 @@ class AuthRepository {
       'role': role,
     };
 
-    // Jika mendaftar sebagai penjual, nama lapak, alamat, dan kecamatan wajib dilengkapi.
+    // Kalau daftar sebagai penjual, nama lapak, alamat, & kecamatan wajib ada
     if (role == AppConstants.roleSeller) {
       final trimmedStoreName = storeName?.trim() ?? '';
       final trimmedAddress = address?.trim() ?? '';
@@ -163,7 +151,7 @@ class AuthRepository {
     return _saveAuthResponse(response);
   }
 
-  /// #2 Masuk dengan nomor WhatsApp dan kata sandi, lalu menyimpan token & profil akun.
+  // #2 Login pakai nomor WA & kata sandi
   Future<UserModel> login({
     required String phone,
     required String password,
@@ -196,7 +184,7 @@ class AuthRepository {
     return _saveAuthResponse(response);
   }
 
-  /// #3 Keluar dari akun, mencabut token di server, dan membersihkan sesi lokal.
+  // #3 Logout dari server dan hapus token yang tersimpan di HP
   Future<void> logout() async {
     final token = await tokenStorage.readToken();
     try {
@@ -204,12 +192,12 @@ class AuthRepository {
         await apiClient.post(ApiEndpoints.logout, authToken: token);
       }
     } finally {
-      // Meskipun request gagal atau token sudah hangus, sesi lokal tetap dibersihkan.
+      // Tetap bersihkan sesi di HP walaupun request logout ke server gagal
       await _clearLocalSession(notifyExpired: false);
     }
   }
 
-  /// #4 Mengambil profil terbaru akun yang sedang login dari server dan memperbarui cache SSOT.
+  // #4 Ambil data profil terbaru dari server
   Future<UserModel> getProfile() async {
     final response = await runAuthenticated(
       (token) => apiClient.get(ApiEndpoints.me, authToken: token),
@@ -220,8 +208,7 @@ class AuthRepository {
     return user;
   }
 
-  /// Mengecek apakah pengguna masih punya token tersimpan saat aplikasi baru dibuka (auto-login).
-  /// Mengembalikan null jika belum ada token atau jika token sudah tidak valid (401).
+  // Cek apakah ada token tersimpan saat aplikasi baru dibuka (auto-login)
   Future<UserModel?> restoreSession() async {
     final token = await tokenStorage.readToken();
     if (token == null || token.isEmpty) {
@@ -239,7 +226,7 @@ class AuthRepository {
     }
   }
 
-  /// #5 Memperbarui nama dan/atau nomor WhatsApp akun aktif.
+  // #5 Ubah nama dan/atau nomor WA akun aktif
   Future<UserModel> updateProfile({
     String? name,
     String? phone,
@@ -283,7 +270,6 @@ class AuthRepository {
     return updatedUser;
   }
 
-  /// Menyimpan token dan data user hasil #1 register / #2 login ke penyimpanan lokal & cache.
   Future<UserModel> _saveAuthResponse(Map<String, dynamic> response) async {
     final data = response['data'] as Map<String, dynamic>;
     final token = data['token'] as String;
@@ -302,7 +288,7 @@ class AuthRepository {
     }
   }
 
-  /// Mencocokkan nama kecamatan secara case-insensitive terhadap daftar 15 kecamatan baku Makassar.
+  // Cocokkan nama kecamatan input ke 15 kecamatan Makassar (tidak peduli huruf besar/kecil)
   String? _matchValidDistrict(String? input) {
     if (input == null || input.trim().isEmpty) return null;
     final lower = input.trim().toLowerCase();

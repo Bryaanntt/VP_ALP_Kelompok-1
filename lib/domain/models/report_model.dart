@@ -1,28 +1,42 @@
-/// Model laporan kendala transaksi yang dikirim Pembeli dari Riwayat Pesanan.
-///
-/// Berasal dari response endpoint #18 (`POST /orders/{id}/report`).
-/// Catatan field nullable:
-/// - [description] boleh null kecuali jika `reason == 'lainnya'` (wajib diisi).
-/// - [photoUrl] boleh null jika pembeli tidak mengunggah foto bukti.
+import 'store_model.dart';
+
+// Hitungan laporan kendala yang masuk ke panel Admin (#26).
+class AdminReportSummary {
+  final int totalReports;
+  final int pendingCount;
+  final int reviewedCount;
+  final int resolvedCount;
+
+  const AdminReportSummary({
+    required this.totalReports,
+    required this.pendingCount,
+    required this.reviewedCount,
+    required this.resolvedCount,
+  });
+
+  factory AdminReportSummary.fromJson(Map<String, dynamic> json) {
+    return AdminReportSummary(
+      totalReports: (json['total_reports'] as num?)?.toInt() ?? 0,
+      pendingCount: (json['pending_count'] as num?)?.toInt() ?? 0,
+      reviewedCount: (json['reviewed_count'] as num?)?.toInt() ?? 0,
+      resolvedCount: (json['resolved_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+// Data laporan kendala transaksi dari Pembeli (#18) yang juga dibaca Admin (#26, #27).
 class ReportModel {
   final int id;
   final int storeId;
   final int orderId;
-
-  /// Alasan laporan: `'bahan_busuk'`, `'foto_tidak_sesuai'`, `'harga_tidak_sesuai'`,
-  /// `'lapak_tutup'`, atau `'lainnya'`.
   final String reason;
-
-  /// Penjelasan tambahan kendala dari pembeli (boleh null).
-  final String? description;
-
-  /// URL foto bukti kendala dari server (boleh null).
-  final String? photoUrl;
-
-  /// Status peninjauan laporan oleh Admin (bawaan `'pending'`).
-  final String status;
-
+  final String? description; // Wajib diisi hanya kalau reason == 'lainnya'
+  final String? photoUrl; // Foto bukti (opsional)
+  final String status; // 'pending', 'reviewed', atau 'resolved'
   final DateTime createdAt;
+  final String? orderCode; // Terisi di halaman Admin (#26 & #27)
+  final String? buyerName; // Terisi di halaman Admin (#26 & #27)
+  final StoreModel? store; // Info toko & rating untuk dibaca Admin (#26 & #27)
 
   const ReportModel({
     required this.id,
@@ -33,6 +47,9 @@ class ReportModel {
     this.photoUrl,
     required this.status,
     required this.createdAt,
+    this.orderCode,
+    this.buyerName,
+    this.store,
   });
 
   factory ReportModel.fromJson(Map<String, dynamic> json) {
@@ -45,6 +62,11 @@ class ReportModel {
       photoUrl: json['photo_url'] as String?,
       status: (json['status'] as String?) ?? 'pending',
       createdAt: DateTime.parse(json['created_at'] as String),
+      orderCode: json['order_code'] as String?,
+      buyerName: json['buyer_name'] as String?,
+      store: json['store'] is Map<String, dynamic>
+          ? StoreModel.fromJson(json['store'] as Map<String, dynamic>)
+          : null,
     );
   }
 }
