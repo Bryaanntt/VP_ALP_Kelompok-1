@@ -1,25 +1,25 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/errors/api_exception.dart';
-import '../../data/repositories/auth_repository.dart';
 import '../../domain/models/user_model.dart';
+import '../../domain/usecases/auth_usecase.dart';
 
 // ViewModel sesi login & profil user aktif.
-// currentUser dibaca langsung dari AuthRepository biar tetap 1 sumber data (SSOT).
+// currentUser dibaca langsung lewat AuthUseCase biar tetap 1 sumber data (SSOT).
 class AuthViewModel extends ChangeNotifier {
-  final AuthRepository authRepository;
+  final AuthUseCase authUseCase;
 
   bool _isInitializing = true;
   bool _isLoading = false;
   String? _errorMessage;
-  Map<String, List<String>> _fieldErrors = const {};
+  ApiException? _lastApiError;
 
-  AuthViewModel({required this.authRepository}) {
+  AuthViewModel({required this.authUseCase}) {
     // Kalau token ditolak (401) di fitur mana pun, UI otomatis balik ke halaman login
-    authRepository.onSessionExpired = _handleSessionExpired;
+    authUseCase.setSessionExpiredListener(_handleSessionExpired);
   }
 
-  UserModel? get currentUser => authRepository.currentUser;
+  UserModel? get currentUser => authUseCase.currentUser;
   bool get isLoggedIn => currentUser != null;
   bool get isBuyer => currentUser?.isBuyer ?? false;
   bool get isSeller => currentUser?.isSeller ?? false;
@@ -29,12 +29,9 @@ class AuthViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  // Ambil error validasi per kolom form (contoh: getFieldError('phone'))
-  String? getFieldError(String fieldName) {
-    final messages = _fieldErrors[fieldName];
-    if (messages == null || messages.isEmpty) return null;
-    return messages.first;
-  }
+  // Ambil error validasi per kolom form langsung lewat ApiException.getFieldError
+  String? getFieldError(String fieldName) =>
+      _lastApiError?.getFieldError(fieldName);
 
   // Dipanggil sekali saat aplikasi baru dibuka (splash) untuk cek sesi sebelumnya
   Future<void> checkSession() async {
@@ -43,7 +40,7 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await authRepository.restoreSession();
+      await authUseCase.restoreSession();
     } on ApiException catch (error) {
       _setErrorFromException(error);
     } catch (_) {
@@ -64,7 +61,7 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await authRepository.login(phone: phone, password: password);
+      await authUseCase.login(phone: phone, password: password);
       return true;
     } on ApiException catch (error) {
       _setErrorFromException(error);
@@ -95,7 +92,7 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await authRepository.register(
+      await authUseCase.register(
         name: name,
         phone: phone,
         password: password,
@@ -126,7 +123,7 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await authRepository.getProfile();
+      await authUseCase.getProfile();
       return true;
     } on ApiException catch (error) {
       _setErrorFromException(error);
@@ -150,7 +147,7 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await authRepository.updateProfile(name: name, phone: phone);
+      await authUseCase.updateProfile(name: name, phone: phone);
       return true;
     } on ApiException catch (error) {
       _setErrorFromException(error);
@@ -171,7 +168,7 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await authRepository.logout();
+      await authUseCase.logout();
     } catch (_) {
       // Sesi lokal tetap dibersihkan walaupun server sedang tidak bisa dihubungi
     } finally {
@@ -180,38 +177,36 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
-  // Dipanggil ViewModel lain saat data lapak / impact di AuthRepository berubah supaya UI ikut update
+  // Dipanggil ViewModel lain saat data lapak / impact berubah supaya UI ikut update
   void syncFromRepository() {
     notifyListeners();
   }
 
   void clearError() {
-    if (_errorMessage == null && _fieldErrors.isEmpty) return;
+    if (_errorMessage == null && _lastApiError == null) return;
     _clearErrorState();
     notifyListeners();
   }
 
   void _handleSessionExpired() {
     _errorMessage = 'Sesi Anda telah berakhir. Silakan masuk kembali.';
-    _fieldErrors = const {};
+    _lastApiError = null;
     notifyListeners();
   }
 
   void _setErrorFromException(ApiException error) {
     _errorMessage = error.message;
-    _fieldErrors = error.fieldErrors;
+    _lastApiError = error;
   }
 
   void _clearErrorState() {
     _errorMessage = null;
-    _fieldErrors = const {};
+    _lastApiError = null;
   }
 
   @override
   void dispose() {
-    if (authRepository.onSessionExpired == _handleSessionExpired) {
-      authRepository.onSessionExpired = null;
-    }
+    authUseCase.clearSessionExpiredListener(_handleSessionExpired);
     super.dispose();
   }
 }

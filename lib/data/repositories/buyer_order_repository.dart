@@ -1,8 +1,4 @@
-import 'dart:io';
-
 import '../../core/constants/api_endpoints.dart';
-import '../../core/constants/app_constants.dart';
-import '../../core/errors/api_exception.dart';
 import '../../domain/models/buyer_impact_model.dart';
 import '../../domain/models/cart_item_model.dart';
 import '../../domain/models/order_model.dart';
@@ -13,15 +9,14 @@ import '../../domain/models/store_model.dart';
 import '../services/api_client.dart';
 import 'auth_repository.dart';
 
-// Gabungan hasil daftar pesanan Pembeli (#12) + ringkasan hemat + pagination.
+// Gabungan hasil daftar pesanan Pembeli (#12) + pagination.
+// Data impact langsung disinkronkan ke AuthRepository (SSOT).
 class BuyerOrderListResult {
   final List<OrderModel> orders;
-  final BuyerImpactModel impact;
   final PaginationMeta meta;
 
   const BuyerOrderListResult({
     required this.orders,
-    required this.impact,
     required this.meta,
   });
 }
@@ -54,7 +49,8 @@ class StoreRatingListResult {
   });
 }
 
-// Repository untuk pesanan, rating, ulasan lapak, dan laporan di sisi Pembeli (#11-#18).
+// Repository murni untuk data pesanan, rating, ulasan lapak, & laporan Pembeli (#11-#18).
+// Validasi keranjang, bintang rating, alasan laporan, & foto bukti dilakukan di BuyerOrderUseCase.
 class BuyerOrderRepository {
   final ApiClient apiClient;
   final AuthRepository authRepository;
@@ -64,26 +60,11 @@ class BuyerOrderRepository {
     required this.authRepository,
   });
 
-  // #11 Checkout multi-item dari 1 lapak
+  // #11 Kirim checkout multi-item dari 1 lapak
   Future<OrderModel> createOrder({
     required int storeId,
     required List<CartItemModel> items,
   }) async {
-    if (items.isEmpty) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Keranjang masih kosong. Pilih minimal 1 produk.',
-      );
-    }
-    if (items.any((item) => item.quantity < 1)) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Jumlah setiap produk minimal 1.',
-      );
-    }
-
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.post(
         ApiEndpoints.orders,
@@ -131,12 +112,11 @@ class BuyerOrderRepository {
       (response['meta'] as Map<String, dynamic>?) ?? const {},
     );
 
-    // Sync angka hemat ke AuthRepository biar halaman Profil ikut terbarui
+    // Sync angka hemat ke AuthRepository biar halaman Profil & Pesanan pakai 1 sumber data
     authRepository.syncLocalBuyerImpact(impact);
 
     return BuyerOrderListResult(
       orders: orders,
-      impact: impact,
       meta: meta,
     );
   }
@@ -153,7 +133,7 @@ class BuyerOrderRepository {
     return OrderModel.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  // #14 Perpanjang batas waktu ambil +45 menit (maks 1x saat sisa <= 15 menit)
+  // #14 Perpanjang batas waktu ambil +45 menit
   Future<ExtendOrderResult> extendOrder(int orderId) async {
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.patch(
@@ -180,27 +160,19 @@ class BuyerOrderRepository {
     );
   }
 
-  // #16 Kirim rating bintang (1-5), tag, & komentar opsional untuk pesanan selesai
+  // #16 Kirim rating bintang, tag, & komentar opsional untuk pesanan selesai
   Future<RatingModel> submitStoreRating({
     required int orderId,
     required int rating,
     List<String> tags = const [],
     String? comment,
   }) async {
-    if (rating < 1 || rating > 5) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Rating harus bernilai antara 1 sampai 5.',
-      );
-    }
-
     final body = <String, dynamic>{'rating': rating};
     if (tags.isNotEmpty) {
       body['tags'] = tags;
     }
-    if (comment != null && comment.trim().isNotEmpty) {
-      body['comment'] = comment.trim();
+    if (comment != null) {
+      body['comment'] = comment;
     }
 
     final response = await authRepository.runAuthenticated(
@@ -253,55 +225,19 @@ class BuyerOrderRepository {
     );
   }
 
-  // #18 Kirim laporan kendala transaksi dari riwayat pesanan (foto bukti max 2 MB opsional)
+  // #18 Kirim laporan kendala transaksi beserta foto bukti opsional
   Future<ReportModel> submitStoreReport({
     required int orderId,
     required String reason,
     String? description,
     String? photoPath,
   }) async {
-    if (!AppConstants.reportReasonLabels.containsKey(reason)) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Pilih alasan laporan yang valid.',
-      );
-    }
-
-    final trimmedDescription = description?.trim() ?? '';
-    if (reason == AppConstants.reportReasonOther && trimmedDescription.isEmpty) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Deskripsi wajib diisi jika memilih alasan lainnya.',
-      );
-    }
-
     final fields = <String, String>{'reason': reason};
-    if (trimmedDescription.isNotEmpty) {
-      fields['description'] = trimmedDescription;
+    if (description != null) {
+      fields['description'] = description;
     }
 
-    Map<String, String>? filePaths;
-    if (photoPath != null && photoPath.isNotEmpty) {
-      final file = File(photoPath);
-      if (!await file.exists()) {
-        throw const ApiException(
-          statusCode: 422,
-          errorCode: 'VALIDATION_ERROR',
-          message: 'File foto bukti tidak ditemukan di perangkat.',
-        );
-      }
-      final sizeBytes = await file.length();
-      if (sizeBytes > AppConstants.maxPhotoSizeBytes) {
-        throw const ApiException(
-          statusCode: 422,
-          errorCode: 'VALIDATION_ERROR',
-          message: 'Ukuran foto bukti melebihi batas maksimal 2 MB.',
-        );
-      }
-      filePaths = {'photo': photoPath};
-    }
+    final filePaths = photoPath != null ? {'photo': photoPath} : null;
 
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.postMultipart(

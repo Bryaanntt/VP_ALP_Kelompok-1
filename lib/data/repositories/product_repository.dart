@@ -1,8 +1,4 @@
-import 'dart:io';
-
 import '../../core/constants/api_endpoints.dart';
-import '../../core/constants/app_constants.dart';
-import '../../core/errors/api_exception.dart';
 import '../../domain/models/category_model.dart';
 import '../../domain/models/pagination_meta.dart';
 import '../../domain/models/product_model.dart';
@@ -20,7 +16,8 @@ class ProductListResult {
   });
 }
 
-// Repository untuk kategori, katalog pembeli (#6-#8), dan kelola produk penjual (#9, #10, #25).
+// Repository murni untuk data kategori (SSOT cache), katalog (#6-#8), dan produk penjual (#9, #10, #25).
+// Validasi harga, stok, satuan, dan foto <= 2 MB dilakukan di SellerDashboardUseCase.
 class ProductRepository {
   final ApiClient apiClient;
   final AuthRepository authRepository;
@@ -33,9 +30,12 @@ class ProductRepository {
     required this.authRepository,
   });
 
+  // Baca cache kategori langsung (SSOT untuk CatalogViewModel & SellerDashboardViewModel)
+  List<CategoryModel> get cachedCategories => _cachedCategories;
+
   // #6 Ambil 5 kategori bahan pangan (pakai cache kalau sudah pernah dimuat)
-  Future<List<CategoryModel>> getCategories({bool forceRefresh = false}) async {
-    if (!forceRefresh && _cachedCategories.isNotEmpty) {
+  Future<List<CategoryModel>> getCategories() async {
+    if (_cachedCategories.isNotEmpty) {
       return _cachedCategories;
     }
 
@@ -98,7 +98,7 @@ class ProductRepository {
     return ProductModel.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  // #9 Penjual tambah stok produk baru (wajib 1 foto, foto ke-2 opsional)
+  // #9 Penjual tambah stok produk baru (kirim multipart beserta file foto)
   Future<ProductModel> createProduct({
     required String name,
     required List<int> categoryIds,
@@ -113,71 +113,23 @@ class ProductRepository {
     required String photoPath,
     String? photo2Path,
   }) async {
-    if (name.trim().isEmpty || conditionNote.trim().isEmpty) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Nama produk dan catatan kondisi wajib diisi.',
-      );
-    }
-    if (categoryIds.isEmpty) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Pilih minimal 1 kategori produk.',
-      );
-    }
-    if (!AppConstants.productUnits.contains(unit)) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Satuan berat harus 250 gr, 500 gr, atau 1 kg.',
-      );
-    }
-    if (originalPrice < 1000) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Harga normal minimal Rp 1.000.',
-      );
-    }
-    if (discountPrice < 500 || discountPrice >= originalPrice) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Harga diskon minimal Rp 500 dan harus lebih murah dari harga normal.',
-      );
-    }
-    if (stock < 1) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Stok awal minimal 1.',
-      );
-    }
-
-    await _validatePhotoFile(photoPath, fieldLabel: 'foto utama');
-    if (photo2Path != null && photo2Path.isNotEmpty) {
-      await _validatePhotoFile(photo2Path, fieldLabel: 'foto kedua');
-    }
-
     final fields = <String, String>{
-      'name': name.trim(),
+      'name': name,
       'unit': unit,
-      'condition_note': conditionNote.trim(),
+      'condition_note': conditionNote,
       'original_price': originalPrice.toString(),
       'discount_price': discountPrice.toString(),
       'stock': stock.toString(),
-      'pickup_start': pickupStart.trim(),
-      'pickup_deadline': pickupDeadline.trim(),
+      'pickup_start': pickupStart,
+      'pickup_deadline': pickupDeadline,
     };
 
-    if (description != null && description.trim().isNotEmpty) {
-      fields['description'] = description.trim();
+    if (description != null) {
+      fields['description'] = description;
     }
 
     final filePaths = <String, String>{'photo': photoPath};
-    if (photo2Path != null && photo2Path.isNotEmpty) {
+    if (photo2Path != null) {
       filePaths['photo_2'] = photo2Path;
     }
 
@@ -214,55 +166,17 @@ class ProductRepository {
     String? photo2Path,
     bool removePhoto2 = false,
   }) async {
-    if (unit != null && !AppConstants.productUnits.contains(unit)) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Satuan berat harus 250 gr, 500 gr, atau 1 kg.',
-      );
-    }
-    if (stock != null && stock < 0) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Stok tidak boleh kurang dari 0.',
-      );
-    }
-    if (stock == 0 && status == AppConstants.productStatusAvailable) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Produk dengan stok 0 tidak dapat berstatus tersedia.',
-      );
-    }
-    if (originalPrice != null &&
-        discountPrice != null &&
-        discountPrice >= originalPrice) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Harga diskon harus lebih kecil dari harga normal.',
-      );
-    }
-
     final hasPhotoChange =
         (photoPath != null && photoPath.isNotEmpty) ||
         (photo2Path != null && photo2Path.isNotEmpty) ||
         removePhoto2;
 
     if (hasPhotoChange) {
-      if (photoPath != null && photoPath.isNotEmpty) {
-        await _validatePhotoFile(photoPath, fieldLabel: 'foto utama');
-      }
-      if (photo2Path != null && photo2Path.isNotEmpty) {
-        await _validatePhotoFile(photo2Path, fieldLabel: 'foto kedua');
-      }
-
       final fields = <String, String>{'_method': 'PATCH'};
-      if (name != null) fields['name'] = name.trim();
+      if (name != null) fields['name'] = name;
       if (unit != null) fields['unit'] = unit;
-      if (conditionNote != null) fields['condition_note'] = conditionNote.trim();
-      if (description != null) fields['description'] = description.trim();
+      if (conditionNote != null) fields['condition_note'] = conditionNote;
+      if (description != null) fields['description'] = description;
       if (originalPrice != null) {
         fields['original_price'] = originalPrice.toString();
       }
@@ -271,10 +185,8 @@ class ProductRepository {
       }
       if (stock != null) fields['stock'] = stock.toString();
       if (status != null) fields['status'] = status;
-      if (pickupStart != null) fields['pickup_start'] = pickupStart.trim();
-      if (pickupDeadline != null) {
-        fields['pickup_deadline'] = pickupDeadline.trim();
-      }
+      if (pickupStart != null) fields['pickup_start'] = pickupStart;
+      if (pickupDeadline != null) fields['pickup_deadline'] = pickupDeadline;
       if (removePhoto2) fields['remove_photo_2'] = 'true';
 
       final filePaths = <String, String>{};
@@ -301,17 +213,17 @@ class ProductRepository {
 
     // Tanpa perubahan foto, cukup kirim PATCH JSON biasa
     final body = <String, dynamic>{};
-    if (name != null) body['name'] = name.trim();
+    if (name != null) body['name'] = name;
     if (categoryIds != null) body['category_ids'] = categoryIds;
     if (unit != null) body['unit'] = unit;
-    if (conditionNote != null) body['condition_note'] = conditionNote.trim();
-    if (description != null) body['description'] = description.trim();
+    if (conditionNote != null) body['condition_note'] = conditionNote;
+    if (description != null) body['description'] = description;
     if (originalPrice != null) body['original_price'] = originalPrice;
     if (discountPrice != null) body['discount_price'] = discountPrice;
     if (stock != null) body['stock'] = stock;
     if (status != null) body['status'] = status;
-    if (pickupStart != null) body['pickup_start'] = pickupStart.trim();
-    if (pickupDeadline != null) body['pickup_deadline'] = pickupDeadline.trim();
+    if (pickupStart != null) body['pickup_start'] = pickupStart;
+    if (pickupDeadline != null) body['pickup_deadline'] = pickupDeadline;
 
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.patch(
@@ -331,29 +243,5 @@ class ProductRepository {
         authToken: token,
       ),
     );
-  }
-
-  // Cek file foto ada di HP dan ukurannya tidak lebih dari 2 MB
-  Future<void> _validatePhotoFile(
-    String filePath, {
-    required String fieldLabel,
-  }) async {
-    final file = File(filePath);
-    if (!await file.exists()) {
-      throw ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'File $fieldLabel tidak ditemukan di perangkat.',
-      );
-    }
-
-    final sizeBytes = await file.length();
-    if (sizeBytes > AppConstants.maxPhotoSizeBytes) {
-      throw ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Ukuran $fieldLabel melebihi batas maksimal 2 MB.',
-      );
-    }
   }
 }

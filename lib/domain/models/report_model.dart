@@ -1,3 +1,4 @@
+import '../../core/constants/app_constants.dart';
 import 'store_model.dart';
 
 // Hitungan laporan kendala yang masuk ke panel Admin (#26).
@@ -60,7 +61,7 @@ class ReportModel {
       reason: (json['reason'] as String?) ?? '',
       description: json['description'] as String?,
       photoUrl: json['photo_url'] as String?,
-      status: (json['status'] as String?) ?? 'pending',
+      status: (json['status'] as String?) ?? AppConstants.reportStatusPending,
       createdAt: DateTime.parse(json['created_at'] as String),
       orderCode: json['order_code'] as String?,
       buyerName: json['buyer_name'] as String?,

@@ -1,14 +1,14 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/errors/api_exception.dart';
-import '../../data/repositories/buyer_order_repository.dart';
 import '../../domain/models/cart_item_model.dart';
 import '../../domain/models/order_model.dart';
 import '../../domain/models/product_model.dart';
+import '../../domain/usecases/buyer_order_usecase.dart';
 
 // ViewModel keranjang belanja lokal Pembeli (1 keranjang cuma boleh dari 1 lapak).
 class CartViewModel extends ChangeNotifier {
-  final BuyerOrderRepository buyerOrderRepository;
+  final BuyerOrderUseCase buyerOrderUseCase;
 
   int? _storeId;
   String? _storeName;
@@ -18,7 +18,7 @@ class CartViewModel extends ChangeNotifier {
   String? _errorMessage;
   String? _lastErrorCode;
 
-  CartViewModel({required this.buyerOrderRepository});
+  CartViewModel({required this.buyerOrderUseCase});
 
   int? get storeId => _storeId;
   String? get storeName => _storeName;
@@ -112,7 +112,8 @@ class CartViewModel extends ChangeNotifier {
 
     final item = _items[index];
     if (item.maxStock != null && item.quantity >= item.maxStock!) {
-      _errorMessage = 'Jumlah sudah mencapai batas stok tersedia (${item.maxStock}).';
+      _errorMessage =
+          'Jumlah sudah mencapai batas stok tersedia (${item.maxStock}).';
       notifyListeners();
       return;
     }
@@ -174,7 +175,7 @@ class CartViewModel extends ChangeNotifier {
     return true;
   }
 
-  // Kirim isi keranjang ke server untuk buat pesanan baru, lalu kosongkan keranjang kalau sukses
+  // Kirim isi keranjang lewat BuyerOrderUseCase, lalu kosongkan keranjang kalau sukses
   Future<OrderModel?> checkout() async {
     if (_storeId == null || _items.isEmpty) {
       _errorMessage = 'Keranjang masih kosong.';
@@ -187,7 +188,7 @@ class CartViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final createdOrder = await buyerOrderRepository.createOrder(
+      final createdOrder = await buyerOrderUseCase.checkoutOrder(
         storeId: _storeId!,
         items: _items,
       );

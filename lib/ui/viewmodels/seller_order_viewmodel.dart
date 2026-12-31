@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/errors/api_exception.dart';
-import '../../data/repositories/seller_repository.dart';
 import '../../domain/models/pagination_meta.dart';
 import '../../domain/models/seller_order_model.dart';
+import '../../domain/usecases/seller_order_usecase.dart';
 
 // ViewModel pesanan masuk, cek kode PL-XXXX, dan konfirmasi bayar lunas Penjual.
 class SellerOrderViewModel extends ChangeNotifier {
-  final SellerRepository sellerRepository;
+  final SellerOrderUseCase sellerOrderUseCase;
 
   SellerOrderSummary? _summary;
   List<SellerOrderModel> _orders = const [];
@@ -27,7 +27,7 @@ class SellerOrderViewModel extends ChangeNotifier {
   String? _errorMessage;
   String? _lastErrorCode;
 
-  SellerOrderViewModel({required this.sellerRepository});
+  SellerOrderViewModel({required this.sellerOrderUseCase});
 
   SellerOrderSummary? get summary => _summary;
   List<SellerOrderModel> get orders => _orders;
@@ -60,7 +60,7 @@ class SellerOrderViewModel extends ChangeNotifier {
     final targetPage = resetPage ? 1 : ((_meta?.currentPage ?? 1) + 1);
 
     try {
-      final result = await sellerRepository.getSellerOrders(
+      final result = await sellerOrderUseCase.getSellerOrders(
         status: _selectedStatus,
         period: _selectedPeriod,
         search: _searchQuery,
@@ -110,7 +110,7 @@ class SellerOrderViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _checkedOrder = await sellerRepository.checkPickupCode(orderCode);
+      _checkedOrder = await sellerOrderUseCase.checkPickupCode(orderCode);
       return _checkedOrder;
     } on ApiException catch (error) {
       _setErrorFromException(error);
@@ -134,7 +134,7 @@ class SellerOrderViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await sellerRepository.verifyAndCompleteOrder(
+      final result = await sellerOrderUseCase.verifyAndCompleteOrder(
         orderCode: orderCode,
         paymentMethod: paymentMethod,
       );

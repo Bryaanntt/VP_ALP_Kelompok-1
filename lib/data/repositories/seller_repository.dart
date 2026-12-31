@@ -1,6 +1,5 @@
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/errors/api_exception.dart';
 import '../../domain/models/pagination_meta.dart';
 import '../../domain/models/seller_dashboard_model.dart';
 import '../../domain/models/seller_order_model.dart';
@@ -34,7 +33,8 @@ class VerifyOrderResult {
   });
 }
 
-// Repository khusus operasional lapak & verifikasi pesanan Penjual (#19-#24).
+// Repository murni untuk data pesanan lapak, dasbor, & profil lapak Penjual (#19-#24).
+// Validasi kode PL-XXXX, metode bayar, & kecamatan dilakukan di UseCase Penjual.
 class SellerRepository {
   final ApiClient apiClient;
   final AuthRepository authRepository;
@@ -58,7 +58,7 @@ class SellerRepository {
         queryParams: {
           'status': status,
           'period': period,
-          'search': search?.trim(),
+          'search': search,
           'page': page,
           'limit': limit,
         },
@@ -85,20 +85,11 @@ class SellerRepository {
     );
   }
 
-  // #20 Cek validitas kode ambil PL-XXXX sebelum terima pembayaran
+  // #20 Cek validitas kode ambil PL-XXXX ke server
   Future<SellerOrderModel> checkPickupCode(String orderCode) async {
-    final normalizedCode = orderCode.trim().toUpperCase();
-    if (normalizedCode.isEmpty) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Masukkan kode pesanan terlebih dahulu.',
-      );
-    }
-
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.get(
-        ApiEndpoints.checkPickupCode(normalizedCode),
+        ApiEndpoints.checkPickupCode(orderCode),
         authToken: token,
       ),
     );
@@ -106,31 +97,14 @@ class SellerRepository {
     return SellerOrderModel.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  // #21 Konfirmasi serah terima barang & pembayaran lunas (tunai atau qris_lapak)
+  // #21 Konfirmasi serah terima barang & pembayaran lunas
   Future<VerifyOrderResult> verifyAndCompleteOrder({
     required String orderCode,
     required String paymentMethod,
   }) async {
-    final normalizedCode = orderCode.trim().toUpperCase();
-    if (normalizedCode.isEmpty) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Kode pesanan tidak boleh kosong.',
-      );
-    }
-    if (paymentMethod != AppConstants.paymentMethodTunai &&
-        paymentMethod != AppConstants.paymentMethodQrisLapak) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Metode pembayaran harus tunai atau qris_lapak.',
-      );
-    }
-
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.patch(
-        ApiEndpoints.verifyOrder(normalizedCode),
+        ApiEndpoints.verifyOrder(orderCode),
         body: {'payment_method': paymentMethod},
         authToken: token,
       ),
@@ -171,38 +145,11 @@ class SellerRepository {
     String? mapsUrl,
   }) async {
     final body = <String, dynamic>{};
-
-    if (storeName != null && storeName.trim().isNotEmpty) {
-      body['store_name'] = storeName.trim();
-    }
-    if (address != null && address.trim().isNotEmpty) {
-      body['address'] = address.trim();
-    }
-    if (district != null && district.trim().isNotEmpty) {
-      final validDistrict = _matchValidDistrict(district);
-      if (validDistrict == null) {
-        throw const ApiException(
-          statusCode: 422,
-          errorCode: 'VALIDATION_ERROR',
-          message: 'Pilih kecamatan Makassar yang valid.',
-        );
-      }
-      body['district'] = validDistrict;
-    }
-    if (pickupHours != null && pickupHours.trim().isNotEmpty) {
-      body['pickup_hours'] = pickupHours.trim();
-    }
-    if (mapsUrl != null) {
-      body['maps_url'] = mapsUrl.trim();
-    }
-
-    if (body.isEmpty) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Minimal ubah satu informasi profil lapak.',
-      );
-    }
+    if (storeName != null) body['store_name'] = storeName;
+    if (address != null) body['address'] = address;
+    if (district != null) body['district'] = district;
+    if (pickupHours != null) body['pickup_hours'] = pickupHours;
+    if (mapsUrl != null) body['maps_url'] = mapsUrl;
 
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.patch(
@@ -219,8 +166,8 @@ class SellerRepository {
     return updatedStore;
   }
 
-  // #24 Buka atau tutup lapak sementara (ubah is_open)
-  Future<bool> toggleStoreStatus({required bool isOpen}) async {
+  // #24 Buka atau tutup lapak sementara lalu sync status baru ke AuthRepository (SSOT)
+  Future<void> toggleStoreStatus({required bool isOpen}) async {
     final response = await authRepository.runAuthenticated(
       (token) => apiClient.patch(
         ApiEndpoints.sellerStoreStatus,
@@ -238,17 +185,5 @@ class SellerRepository {
         currentStore.copyWith(isOpen: updatedIsOpen),
       );
     }
-
-    return updatedIsOpen;
-  }
-
-  String? _matchValidDistrict(String input) {
-    final lower = input.trim().toLowerCase();
-    for (final district in AppConstants.makassarDistricts) {
-      if (district.toLowerCase() == lower) {
-        return district;
-      }
-    }
-    return null;
   }
 }

@@ -1,14 +1,13 @@
 import '../../core/constants/api_endpoints.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/errors/api_exception.dart';
-import '../../core/utils/formatters.dart';
 import '../../domain/models/buyer_impact_model.dart';
 import '../../domain/models/store_model.dart';
 import '../../domain/models/user_model.dart';
 import '../services/api_client.dart';
 import '../services/token_storage_service.dart';
 
-// Repository untuk urusan akun, profil, dan sesi login (SSOT user & token).
+// Repository murni untuk data akun, profil, dan sesi login (SSOT user & token).
+// Validasi input (nomor WA, sandi, kecamatan) dilakukan di AuthUseCase.
 class AuthRepository {
   final ApiClient apiClient;
   final TokenStorageService tokenStorage;
@@ -63,7 +62,7 @@ class AuthRepository {
     _currentUser = _currentUser!.copyWith(impact: updatedImpact);
   }
 
-  // #1 Daftar akun baru (pembeli atau penjual) lalu langsung simpan token & user
+  // #1 Daftar akun baru lalu langsung simpan token & user
   Future<UserModel> register({
     required String name,
     required String phone,
@@ -75,77 +74,18 @@ class AuthRepository {
     String? pickupHours,
     String? mapsUrl,
   }) async {
-    final trimmedName = name.trim();
-    final normalizedPhone = AppFormatters.normalizePhoneTo62(phone);
-
-    if (trimmedName.isEmpty) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Nama lengkap wajib diisi.',
-      );
-    }
-    if (normalizedPhone.length < 10) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Nomor WhatsApp tidak valid.',
-      );
-    }
-    if (password.length < AppConstants.minPasswordLength) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Kata sandi minimal ${AppConstants.minPasswordLength} karakter.',
-      );
-    }
-    if (role != AppConstants.roleBuyer && role != AppConstants.roleSeller) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Role akun harus buyer atau seller.',
-      );
-    }
-
     final body = <String, dynamic>{
-      'name': trimmedName,
-      'phone': normalizedPhone,
+      'name': name,
+      'phone': phone,
       'password': password,
       'role': role,
     };
 
-    // Kalau daftar sebagai penjual, nama lapak, alamat, & kecamatan wajib ada
-    if (role == AppConstants.roleSeller) {
-      final trimmedStoreName = storeName?.trim() ?? '';
-      final trimmedAddress = address?.trim() ?? '';
-      final validDistrict = _matchValidDistrict(district);
-
-      if (trimmedStoreName.isEmpty || trimmedAddress.isEmpty) {
-        throw const ApiException(
-          statusCode: 422,
-          errorCode: 'VALIDATION_ERROR',
-          message: 'Nama lapak dan alamat wajib diisi untuk akun penjual.',
-        );
-      }
-      if (validDistrict == null) {
-        throw const ApiException(
-          statusCode: 422,
-          errorCode: 'VALIDATION_ERROR',
-          message: 'Pilih kecamatan Makassar yang valid.',
-        );
-      }
-
-      body['store_name'] = trimmedStoreName;
-      body['address'] = trimmedAddress;
-      body['district'] = validDistrict;
-
-      if (pickupHours != null && pickupHours.trim().isNotEmpty) {
-        body['pickup_hours'] = pickupHours.trim();
-      }
-      if (mapsUrl != null && mapsUrl.trim().isNotEmpty) {
-        body['maps_url'] = mapsUrl.trim();
-      }
-    }
+    if (storeName != null) body['store_name'] = storeName;
+    if (address != null) body['address'] = address;
+    if (district != null) body['district'] = district;
+    if (pickupHours != null) body['pickup_hours'] = pickupHours;
+    if (mapsUrl != null) body['maps_url'] = mapsUrl;
 
     final response = await apiClient.post(ApiEndpoints.register, body: body);
     return _saveAuthResponse(response);
@@ -156,27 +96,10 @@ class AuthRepository {
     required String phone,
     required String password,
   }) async {
-    final normalizedPhone = AppFormatters.normalizePhoneTo62(phone);
-
-    if (normalizedPhone.length < 10) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Nomor WhatsApp tidak valid.',
-      );
-    }
-    if (password.length < AppConstants.minPasswordLength) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Kata sandi minimal ${AppConstants.minPasswordLength} karakter.',
-      );
-    }
-
     final response = await apiClient.post(
       ApiEndpoints.login,
       body: {
-        'phone': normalizedPhone,
+        'phone': phone,
         'password': password,
       },
     );
@@ -232,29 +155,8 @@ class AuthRepository {
     String? phone,
   }) async {
     final body = <String, dynamic>{};
-
-    if (name != null && name.trim().isNotEmpty) {
-      body['name'] = name.trim();
-    }
-    if (phone != null && phone.trim().isNotEmpty) {
-      final normalizedPhone = AppFormatters.normalizePhoneTo62(phone);
-      if (normalizedPhone.length < 10) {
-        throw const ApiException(
-          statusCode: 422,
-          errorCode: 'VALIDATION_ERROR',
-          message: 'Nomor WhatsApp tidak valid.',
-        );
-      }
-      body['phone'] = normalizedPhone;
-    }
-
-    if (body.isEmpty) {
-      throw const ApiException(
-        statusCode: 422,
-        errorCode: 'VALIDATION_ERROR',
-        message: 'Minimal ubah nama atau nomor WhatsApp.',
-      );
-    }
+    if (name != null) body['name'] = name;
+    if (phone != null) body['phone'] = phone;
 
     final response = await runAuthenticated(
       (token) => apiClient.patch(
@@ -286,17 +188,5 @@ class AuthRepository {
     if (notifyExpired) {
       onSessionExpired?.call();
     }
-  }
-
-  // Cocokkan nama kecamatan input ke 15 kecamatan Makassar (tidak peduli huruf besar/kecil)
-  String? _matchValidDistrict(String? input) {
-    if (input == null || input.trim().isEmpty) return null;
-    final lower = input.trim().toLowerCase();
-    for (final district in AppConstants.makassarDistricts) {
-      if (district.toLowerCase() == lower) {
-        return district;
-      }
-    }
-    return null;
   }
 }

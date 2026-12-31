@@ -36,7 +36,7 @@ class ApiEndpoints {
   static const String sellerStore = '/seller/store'; // PATCH edit profil lapak
   static const String sellerStoreStatus = '/seller/store/status'; // PATCH buka/tutup lapak
 
-  // Panel Admin (#26 - #27)
+  // Panel Admin
   static const String adminReports = '/admin/reports'; // GET daftar & hitungan laporan
   static String adminReportDetail(int reportId) =>
       '/admin/reports/$reportId'; // GET detail laporan + info lapak

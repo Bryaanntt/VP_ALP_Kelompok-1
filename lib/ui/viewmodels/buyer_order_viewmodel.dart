@@ -2,23 +2,22 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/errors/api_exception.dart';
-import '../../data/repositories/buyer_order_repository.dart';
 import '../../domain/models/buyer_impact_model.dart';
 import '../../domain/models/order_model.dart';
 import '../../domain/models/pagination_meta.dart';
 import '../../domain/models/rating_model.dart';
 import '../../domain/models/report_model.dart';
 import '../../domain/models/store_model.dart';
+import '../../domain/usecases/buyer_order_usecase.dart';
 import 'auth_viewmodel.dart';
 
 // ViewModel pesanan aktif/riwayat, tiket ambil, rating, laporan, dan ulasan lapak Pembeli.
 class BuyerOrderViewModel extends ChangeNotifier {
-  final BuyerOrderRepository buyerOrderRepository;
+  final BuyerOrderUseCase buyerOrderUseCase;
   final AuthViewModel authViewModel;
 
   // State daftar pesanan & filter tab aktif/riwayat
   List<OrderModel> _orders = const [];
-  BuyerImpactModel? _impact;
   PaginationMeta? _ordersMeta;
   String _selectedStatus = 'active';
   String _selectedFilter = 'all';
@@ -42,12 +41,13 @@ class BuyerOrderViewModel extends ChangeNotifier {
   String? _errorMessage;
 
   BuyerOrderViewModel({
-    required this.buyerOrderRepository,
+    required this.buyerOrderUseCase,
     required this.authViewModel,
   });
 
   List<OrderModel> get orders => _orders;
-  BuyerImpactModel? get impact => _impact;
+  // Baca angka impact langsung dari AuthRepository (SSOT) biar selalu sinkron dengan halaman Profil
+  BuyerImpactModel? get impact => authViewModel.currentUser?.impact;
   PaginationMeta? get ordersMeta => _ordersMeta;
   String get selectedStatus => _selectedStatus;
   String get selectedFilter => _selectedFilter;
@@ -84,7 +84,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     final targetPage = resetPage ? 1 : ((_ordersMeta?.currentPage ?? 1) + 1);
 
     try {
-      final result = await buyerOrderRepository.getBuyerOrders(
+      final result = await buyerOrderUseCase.getBuyerOrders(
         status: _selectedStatus,
         filter: _selectedFilter,
         page: targetPage,
@@ -95,7 +95,6 @@ class BuyerOrderViewModel extends ChangeNotifier {
       } else {
         _orders = [..._orders, ...result.orders];
       }
-      _impact = result.impact;
       _ordersMeta = result.meta;
 
       // Beri tahu AuthViewModel supaya angka hemat di halaman Profil ikut berubah
@@ -133,7 +132,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _selectedOrder = await buyerOrderRepository.getBuyerOrderDetail(orderId);
+      _selectedOrder = await buyerOrderUseCase.getBuyerOrderDetail(orderId);
       return _selectedOrder;
     } on ApiException catch (error) {
       _errorMessage = error.message;
@@ -154,7 +153,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await buyerOrderRepository.extendOrder(orderId);
+      final result = await buyerOrderUseCase.extendOrder(orderId);
 
       _updateLocalOrder(
         orderId,
@@ -184,7 +183,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await buyerOrderRepository.cancelOrder(orderId);
+      await buyerOrderUseCase.cancelOrder(orderId);
 
       _updateLocalOrder(
         orderId,
@@ -224,7 +223,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final createdRating = await buyerOrderRepository.submitStoreRating(
+      final createdRating = await buyerOrderUseCase.submitStoreRating(
         orderId: orderId,
         rating: rating,
         tags: tags,
@@ -263,7 +262,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final createdReport = await buyerOrderRepository.submitStoreReport(
+      final createdReport = await buyerOrderUseCase.submitStoreReport(
         orderId: orderId,
         reason: reason,
         description: description,
@@ -309,7 +308,7 @@ class BuyerOrderViewModel extends ChangeNotifier {
     final targetPage = resetPage ? 1 : ((_ratingsMeta?.currentPage ?? 1) + 1);
 
     try {
-      final result = await buyerOrderRepository.getStoreRatings(
+      final result = await buyerOrderUseCase.getStoreRatings(
         storeId: storeId,
         ratingFilter: _selectedRatingFilter,
         page: targetPage,

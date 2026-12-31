@@ -1,71 +1,58 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/errors/api_exception.dart';
-import '../../data/repositories/product_repository.dart';
-import '../../data/repositories/seller_repository.dart';
 import '../../domain/models/category_model.dart';
 import '../../domain/models/product_model.dart';
 import '../../domain/models/seller_dashboard_model.dart';
 import '../../domain/models/store_model.dart';
+import '../../domain/usecases/seller_dashboard_usecase.dart';
 import 'auth_viewmodel.dart';
 
 // ViewModel halaman dasbor, profil lapak, dan kelola stok produk di sisi Penjual.
 class SellerDashboardViewModel extends ChangeNotifier {
-  final SellerRepository sellerRepository;
-  final ProductRepository productRepository;
+  final SellerDashboardUseCase sellerDashboardUseCase;
   final AuthViewModel authViewModel;
 
-  StoreModel? _store;
   SellerDashboardSummary? _summary;
   List<ProductModel> _products = const [];
-  List<CategoryModel> _categories = const [];
 
   bool _isLoading = false;
   bool _isTogglingStatus = false;
   bool _isSubmitting = false;
   String? _errorMessage;
-  Map<String, List<String>> _fieldErrors = const {};
+  ApiException? _lastApiError;
 
   SellerDashboardViewModel({
-    required this.sellerRepository,
-    required this.productRepository,
+    required this.sellerDashboardUseCase,
     required this.authViewModel,
   });
 
-  StoreModel? get store => _store;
+  // Baca data lapak & kategori langsung dari sumber SSOT (AuthRepository & ProductRepository)
+  StoreModel? get store => authViewModel.currentUser?.store;
   SellerDashboardSummary? get summary => _summary;
   List<ProductModel> get products => _products;
-  List<CategoryModel> get categories => _categories;
+  List<CategoryModel> get categories => sellerDashboardUseCase.categories;
 
   bool get isLoading => _isLoading;
   bool get isTogglingStatus => _isTogglingStatus;
   bool get isSubmitting => _isSubmitting;
   String? get errorMessage => _errorMessage;
 
-  // Ambil pesan error per kolom form (HTTP 422)
-  String? getFieldError(String fieldName) {
-    final messages = _fieldErrors[fieldName];
-    if (messages == null || messages.isEmpty) return null;
-    return messages.first;
-  }
+  // Ambil pesan error per kolom form langsung lewat ApiException.getFieldError
+  String? getFieldError(String fieldName) =>
+      _lastApiError?.getFieldError(fieldName);
 
-  // Ambil data dasbor lapak, daftar produk, dan 5 kategori secara bersamaan
+  // Ambil data dasbor lapak, daftar produk, dan pastikan cache 5 kategori terisi
   Future<void> loadDashboard() async {
     _isLoading = true;
     _clearErrorState();
     notifyListeners();
 
     try {
-      final results = await Future.wait([
-        sellerRepository.getSellerDashboard(),
-        productRepository.getCategories(),
-      ]);
+      final dashboard = await sellerDashboardUseCase.loadDashboard();
 
-      final dashboard = results[0] as SellerDashboardModel;
-      _store = dashboard.store;
       _summary = dashboard.summary;
       _products = dashboard.products;
-      _categories = results[1] as List<CategoryModel>;
 
       authViewModel.syncFromRepository();
     } on ApiException catch (error) {
@@ -85,9 +72,7 @@ class SellerDashboardViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final updatedIsOpen =
-          await sellerRepository.toggleStoreStatus(isOpen: isOpen);
-      _store = _store?.copyWith(isOpen: updatedIsOpen);
+      await sellerDashboardUseCase.toggleStoreStatus(isOpen: isOpen);
       authViewModel.syncFromRepository();
       return true;
     } on ApiException catch (error) {
@@ -115,7 +100,7 @@ class SellerDashboardViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _store = await sellerRepository.updateStoreProfile(
+      await sellerDashboardUseCase.updateStoreProfile(
         storeName: storeName,
         address: address,
         district: district,
@@ -156,7 +141,7 @@ class SellerDashboardViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final createdProduct = await productRepository.createProduct(
+      final createdProduct = await sellerDashboardUseCase.createProduct(
         name: name,
         categoryIds: categoryIds,
         unit: unit,
@@ -209,7 +194,7 @@ class SellerDashboardViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final updatedProduct = await productRepository.updateProduct(
+      final updatedProduct = await sellerDashboardUseCase.updateProduct(
         productId: productId,
         name: name,
         categoryIds: categoryIds,
@@ -251,7 +236,7 @@ class SellerDashboardViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await productRepository.deleteProduct(productId);
+      await sellerDashboardUseCase.deleteProduct(productId);
       _products = _products.where((product) => product.id != productId).toList();
       await _refreshDashboardSummarySilently();
       return true;
@@ -268,7 +253,7 @@ class SellerDashboardViewModel extends ChangeNotifier {
   }
 
   void clearError() {
-    if (_errorMessage == null && _fieldErrors.isEmpty) return;
+    if (_errorMessage == null && _lastApiError == null) return;
     _clearErrorState();
     notifyListeners();
   }
@@ -276,8 +261,7 @@ class SellerDashboardViewModel extends ChangeNotifier {
   // Refresh KPI dasbor di belakang layar tanpa bikin halaman loading penuh
   Future<void> _refreshDashboardSummarySilently() async {
     try {
-      final dashboard = await sellerRepository.getSellerDashboard();
-      _store = dashboard.store;
+      final dashboard = await sellerDashboardUseCase.loadDashboard();
       _summary = dashboard.summary;
       _products = dashboard.products;
       authViewModel.syncFromRepository();
@@ -288,11 +272,11 @@ class SellerDashboardViewModel extends ChangeNotifier {
 
   void _setErrorFromException(ApiException error) {
     _errorMessage = error.message;
-    _fieldErrors = error.fieldErrors;
+    _lastApiError = error;
   }
 
   void _clearErrorState() {
     _errorMessage = null;
-    _fieldErrors = const {};
+    _lastApiError = null;
   }
 }

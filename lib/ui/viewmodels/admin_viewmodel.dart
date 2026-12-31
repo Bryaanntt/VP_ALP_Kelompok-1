@@ -1,16 +1,14 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/errors/api_exception.dart';
-import '../../data/repositories/admin_repository.dart';
-import '../../data/repositories/buyer_order_repository.dart';
 import '../../domain/models/pagination_meta.dart';
 import '../../domain/models/rating_model.dart';
 import '../../domain/models/report_model.dart';
+import '../../domain/usecases/admin_usecase.dart';
 
 // ViewModel panel Admin untuk melihat hitungan laporan, daftar laporan, info toko, dan ratingnya.
 class AdminViewModel extends ChangeNotifier {
-  final AdminRepository adminRepository;
-  final BuyerOrderRepository buyerOrderRepository;
+  final AdminUseCase adminUseCase;
 
   AdminReportSummary? _summary;
   List<ReportModel> _reports = const [];
@@ -29,10 +27,7 @@ class AdminViewModel extends ChangeNotifier {
   bool _isLoadingDetail = false;
   String? _errorMessage;
 
-  AdminViewModel({
-    required this.adminRepository,
-    required this.buyerOrderRepository,
-  });
+  AdminViewModel({required this.adminUseCase});
 
   AdminReportSummary? get summary => _summary;
   List<ReportModel> get reports => _reports;
@@ -65,7 +60,7 @@ class AdminViewModel extends ChangeNotifier {
     final targetPage = resetPage ? 1 : ((_meta?.currentPage ?? 1) + 1);
 
     try {
-      final result = await adminRepository.getReports(
+      final result = await adminUseCase.getReports(
         status: _selectedStatus,
         reason: _selectedReason,
         page: targetPage,
@@ -108,15 +103,10 @@ class AdminViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final report = await adminRepository.getReportDetail(reportId);
-      _selectedReport = report;
-
-      final ratingResult = await buyerOrderRepository.getStoreRatings(
-        storeId: report.storeId,
-        page: 1,
-      );
-      _storeRatingSummary = ratingResult.summary;
-      _storeRatings = ratingResult.ratings;
+      final detail = await adminUseCase.getReportDetailWithRatings(reportId);
+      _selectedReport = detail.report;
+      _storeRatingSummary = detail.storeRatingSummary;
+      _storeRatings = detail.storeRatings;
     } on ApiException catch (error) {
       _errorMessage = error.message;
     } catch (_) {

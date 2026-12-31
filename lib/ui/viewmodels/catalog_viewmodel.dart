@@ -1,16 +1,15 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/errors/api_exception.dart';
-import '../../data/repositories/product_repository.dart';
 import '../../domain/models/category_model.dart';
 import '../../domain/models/pagination_meta.dart';
 import '../../domain/models/product_model.dart';
+import '../../domain/usecases/catalog_usecase.dart';
 
 // ViewModel halaman katalog, pencarian, filter, pagination, dan detail produk Pembeli.
 class CatalogViewModel extends ChangeNotifier {
-  final ProductRepository productRepository;
+  final CatalogUseCase catalogUseCase;
 
-  List<CategoryModel> _categories = const [];
   List<ProductModel> _products = const [];
   PaginationMeta? _meta;
   ProductModel? _selectedProduct;
@@ -28,9 +27,10 @@ class CatalogViewModel extends ChangeNotifier {
   bool _isLoadingDetail = false;
   String? _errorMessage;
 
-  CatalogViewModel({required this.productRepository});
+  CatalogViewModel({required this.catalogUseCase});
 
-  List<CategoryModel> get categories => _categories;
+  // Baca kategori langsung dari cache SSOT di ProductRepository lewat CatalogUseCase
+  List<CategoryModel> get categories => catalogUseCase.categories;
   List<ProductModel> get products => _products;
   PaginationMeta? get meta => _meta;
   ProductModel? get selectedProduct => _selectedProduct;
@@ -65,23 +65,17 @@ class CatalogViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final results = await Future.wait([
-        productRepository.getCategories(),
-        productRepository.getProducts(
-          search: _searchQuery,
-          district: _selectedDistrict,
-          categoryId: _selectedCategoryId,
-          storeId: _selectedStoreId,
-          availableNow: _availableNowOnly,
-          sort: _sortBy,
-          page: 1,
-        ),
-      ]);
+      final result = await catalogUseCase.loadInitialCatalog(
+        search: _searchQuery,
+        district: _selectedDistrict,
+        categoryId: _selectedCategoryId,
+        storeId: _selectedStoreId,
+        availableNow: _availableNowOnly,
+        sort: _sortBy,
+      );
 
-      _categories = results[0] as List<CategoryModel>;
-      final listResult = results[1] as ProductListResult;
-      _products = listResult.products;
-      _meta = listResult.meta;
+      _products = result.products;
+      _meta = result.meta;
     } on ApiException catch (error) {
       _errorMessage = error.message;
     } catch (_) {
@@ -106,7 +100,7 @@ class CatalogViewModel extends ChangeNotifier {
     final targetPage = resetPage ? 1 : ((_meta?.currentPage ?? 1) + 1);
 
     try {
-      final result = await productRepository.getProducts(
+      final result = await catalogUseCase.getProducts(
         search: _searchQuery,
         district: _selectedDistrict,
         categoryId: _selectedCategoryId,
@@ -183,7 +177,7 @@ class CatalogViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _selectedProduct = await productRepository.getProductDetail(productId);
+      _selectedProduct = await catalogUseCase.getProductDetail(productId);
     } on ApiException catch (error) {
       _errorMessage = error.message;
     } catch (_) {
